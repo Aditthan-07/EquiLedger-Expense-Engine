@@ -198,10 +198,127 @@ export function ExpensesTab({
     };
   }, [amountMinor, selectedIds, splitMode, weights, group.currency]);
 
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    if (!title.trim()) {
+      setError('Please enter an expense title.');
+      return;
+    }
+    if (amountMinor <= 0) {
+      setError('Amount must be greater than zero.');
+      return;
+    }
+    if (!paidById) {
+      setError('Select who paid for this expense.');
+      return;
+    }
+    if (selectedIds.length === 0) {
+      setError('Select at least one participant to split across.');
+      return;
+    }
+
+    const splits = selectedIds.map((pid) => {
+      const raw = weights[pid];
+      if (splitMode === 'BY_AMOUNT') {
+        return { participant_id: pid, weight: parseMajorToMinor(raw || '0', group.currency) };
+      }
+      if (splitMode === 'EVENLY') {
+        return { participant_id: pid, weight: 1 };
+      }
+      const parsed = Number(raw || (splitMode === 'BY_SHARES' ? '1' : '0'));
+      return { participant_id: pid, weight: Number.isFinite(parsed) ? parsed : 0 };
+    });
+
+    const payload: ExpensePayload = {
+      title: title.trim(),
+      expense_date: expenseDate,
+      amount_minor: amountMinor,
+      category: isReimbursement ? 'Reimbursement' : category,
+      paid_by_id: paidById,
+      split_mode: splitMode,
+      is_reimbursement: isReimbursement,
+      notes: notes.trim(),
+      splits,
+    };
+
+    setSubmitting(true);
+    try {
+      if (editingId) {
+        await onUpdateExpense(editingId, payload);
+      } else {
+        await onCreateExpense(payload);
+      }
+      resetForm();
+      setShowForm(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save expense.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
     <div className="space-y-4">
-      <p className="text-xs text-zinc-400">{livePreview.summaryText || `${expenses.length} expenses`}</p>
+      <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold">Expenses</h2>
+            <p className="text-sm text-zinc-500 dark:text-zinc-400">
+              Here are the expenses created for this group.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <a
+              href={`/api/groups/${group.id}/export/csv`}
+              className="inline-flex items-center gap-1.5 rounded-md border border-zinc-300 dark:border-zinc-700 px-3 py-2 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800"
+            >
+              <Download className="h-3.5 w-3.5" /> CSV
+            </a>
+            <a
+              href={`/api/groups/${group.id}/export/json`}
+              download={`equiledger-${group.id}.json`}
+              className="inline-flex items-center gap-1.5 rounded-md border border-zinc-300 dark:border-zinc-700 px-3 py-2 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800"
+            >
+              <Download className="h-3.5 w-3.5" /> JSON
+            </a>
+            <button
+              type="button"
+              onClick={() => {
+                if (showForm) {
+                  setShowForm(false);
+                  resetForm();
+                } else {
+                  resetForm();
+                  setShowForm(true);
+                }
+              }}
+              className="inline-flex items-center gap-1.5 rounded-md bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-500 transition-colors"
+            >
+              <Plus className="h-4 w-4" /> {showForm ? 'Close form' : 'Create expense'}
+            </button>
+          </div>
+        </div>
+
+        <div className="relative mt-4">
+          <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-zinc-400" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => onSearchChange(e.target.value)}
+            placeholder="Search for an expense…"
+            aria-label="Search expenses"
+            className="w-full rounded-md border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 pl-9 pr-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+          />
+        </div>
+      </div>
+
+
+      {showForm && (
+        <form onSubmit={handleSubmit} className="rounded-lg border border-emerald-500/40 bg-zinc-900 p-5">
+          <h3 className="text-base font-semibold">{editingId ? 'Edit expense' : 'Create expense'}</h3>
+        </form>
+      )}
     </div>
   );
 }
