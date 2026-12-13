@@ -124,3 +124,162 @@ class EquiLedgerStore:
             ).fetchall()
             return [dict(r) for r in rows]
 
+    def create_group(
+        self,
+        name: str,
+        currency: str,
+        information: str,
+        participants: List[dict],
+    ) -> dict:
+        spec = get_currency(currency)
+        clean_name = name.strip()
+        if not clean_name:
+            raise ValueError("Group name cannot be empty")
+        clean_parts = [
+            {
+                "name": str(p["name"]).strip(),
+                "upi_id": str(p.get("upi_id") or "").strip(),
+            }
+            for p in participants
+            if str(p.get("name") or "").strip()
+        ]
+        if not clean_parts:
+            raise ValueError("Group must include at least one non-empty participant")
+
+        group_id = _new_id("grp_")
+        now = _utc_now_iso()
+        with self._connect() as conn:
+            conn.execute(
+                "INSERT INTO groups (id, name, currency, information, created_at) VALUES (?, ?, ?, ?, ?)",
+                (group_id, clean_name, spec.code, information.strip(), now),
+            )
+            for idx, part in enumerate(clean_parts):
+                pid = _new_id("usr_")
+                conn.execute(
+                    "INSERT INTO participants (id, group_id, name, upi_id, position) VALUES (?, ?, ?, ?, ?)",
+                    (pid, group_id, part["name"], part["upi_id"], idx),
+                )
+            self._log(conn, group_id, "GROUP_CREATED", f"Created group '{clean_name}' ({spec.code})")
+
+        return self.get_group(group_id)
+
+    def get_group(self, group_id: str) -> Optional[dict]:
+        with self._connect() as conn:
+            grp = conn.execute("SELECT * FROM groups WHERE id = ?", (group_id,)).fetchone()
+            if not grp:
+                return None
+            parts = conn.execute(
+                "SELECT id, group_id, name, upi_id, position FROM participants WHERE group_id = ? ORDER BY position ASC",
+                (group_id,),
+            ).fetchall()
+            payer_refs = {
+                r[0]
+                for r in conn.execute(
+                    "SELECT DISTINCT paid_by_id FROM expenses WHERE group_id = ?",
+                    (group_id,),
+                ).fetchall()
+            }
+            split_refs = {
+                r[0]
+                for r in conn.execute(
+                    """
+                    SELECT DISTINCT es.participant_id
+                    FROM expense_splits es
+                    JOIN expenses e ON e.id = es.expense_id
+                    WHERE e.group_id = ?
+                    """,
+                    (group_id,),
+                ).fetchall()
+            }
+            result = dict(grp)
+            result["participants"] = [dict(p) for p in parts]
+            result["referenced_participant_ids"] = sorted(payer_refs | split_refs)
+            return result
+
+    def update_group(
+        self,
+        group_id: str,
+        name: str,
+        currency: str,
+        information: str,
+        participants: List[dict],
+    ) -> Optional[dict]:
+        spec = get_currency(currency)
+        clean_name = name.strip()
+        if not clean_name:
+            raise ValueError("Group name cannot be empty")
+
+        incoming = [
+            {
+                "id": p.get("id"),
+                "name": str(p.get("name") or "").strip(),
+                "upi_id": str(p.get("upi_id") or "").strip(),
+            }
+            for p in participants
+            if str(p.get("name") or "").strip()
+        ]
+        if not incoming:
+            raise ValueError("Group must keep at least one participant")
+
+        with self._connect() as conn:
+            existing = conn.execute("SELECT * FROM groups WHERE id = ?", (group_id,)).fetchone()
+            if not existing:
+                return None
+
+            existing_parts = {
+                row["id"]: dict(row)
+                for row in conn.execute("SELECT * FROM participants WHERE group_id = ?", (group_id,)).fetchall()
+            }
+
+            keep_ids = {p["id"] for p in incoming if p["id"] in existing_parts}
+            to_delete = set(existing_parts.keys()) - keep_ids
+
+            if to_delete:
+                placeholders = ",".join("?" for _ in to_delete)
+                ref_payer = conn.execute(
+                    f"SELECT COUNT(*) FROM expenses WHERE group_id = ? AND paid_by_id IN ({placeholders})",
+                    (group_id, *to_delete),
+                ).fetchone()[0]
+                ref_split = conn.execute(
+                    f"""
+                    SELECT COUNT(*) FROM expense_splits es
+                    JOIN expenses e ON e.id = es.expense_id
+                    WHERE e.group_id = ? AND es.participant_id IN ({placeholders})
+                    """,
+                    (group_id, *to_delete),
+                ).fetchone()[0]
+                if ref_payer > 0 or ref_split > 0:
+                    raise ValueError("Cannot remove a participant who is referenced by existing expenses")
+
+                conn.execute(
+                    f"DELETE FROM participants WHERE group_id = ? AND id IN ({placeholders})",
+                    (group_id, *to_delete),
+                )
+
+            for idx, item in enumerate(incoming):
+                pid = item["id"]
+                if pid and pid in existing_parts:
+                    conn.execute(
+                        "UPDATE participants SET name = ?, upi_id = ?, position = ? WHERE id = ? AND group_id = ?",
+                        (item["name"], item["upi_id"], idx, pid, group_id),
+                    )
+                else:
+                    new_pid = _new_id("usr_")
+                    conn.execute(
+                        "INSERT INTO participants (id, group_id, name, upi_id, position) VALUES (?, ?, ?, ?, ?)",
+                        (new_pid, group_id, item["name"], item["upi_id"], idx),
+                    )
+
+            conn.execute(
+                "UPDATE groups SET name = ?, currency = ?, information = ? WHERE id = ?",
+                (clean_name, spec.code, information.strip(), group_id),
+            )
+            self._log(conn, group_id, "GROUP_UPDATED", f"Updated group '{clean_name}' settings")
+
+        return self.get_group(group_id)
+
+    def delete_group(self, group_id: str) -> bool:
+        with self._connect() as conn:
+            cur = conn.execute("DELETE FROM groups WHERE id = ?", (group_id,))
+            return cur.rowcount > 0
+
