@@ -65,7 +65,66 @@ export function BalancesTab({ data, onSettle }: BalancesTabProps) {
       </div>
 
       <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+          <div>
+            <h2 className="text-lg font-semibold">Suggested reimbursements</h2>
+            <p className="text-sm text-zinc-500 dark:text-zinc-400">
+              Minimum-cash-flow transfers needed to clear the group.
+              {data.transfers_saved > 0 && (
+                <span className="ml-2 inline-block rounded bg-emerald-500/15 px-2 py-0.5 text-xs text-emerald-400">
+                  Simplified {data.raw_pairwise_count} → {data.simplified_count} transfers
+                </span>
+              )}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handleCopySummary}
+            className="inline-flex items-center gap-1.5 rounded-md border border-zinc-300 dark:border-zinc-700 px-3 py-1.5 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800"
+          >
+            <Copy className="h-3.5 w-3.5" /> {copied ? 'Copied WhatsApp text' : 'Copy WhatsApp summary'}
+          </button>
+        </div>
 
+        {data.reimbursements.length === 0 ? (
+          <p className="py-4 text-sm text-zinc-400">
+            All balances are settled! Zero reimbursements required.
+          </p>
+        ) : (
+          <div className="space-y-2.5">
+            {data.reimbursements.map((t) => {
+              const key = `${t.from_id}-${t.to_id}`;
+              return (
+                <div
+                  key={key}
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-md border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 p-3.5"
+                >
+                  <div className="flex items-center gap-2 text-sm">
+                    <span className="font-semibold">{t.from_name}</span>
+                    <ArrowRight className="h-4 w-4 text-emerald-500" />
+                    <span className="font-semibold">{t.to_name}</span>
+                    <span className="ml-2 font-bold text-emerald-500 tabular-nums">{t.formatted}</span>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    {t.upi_link && (
+                      <a
+                        href={t.upi_link}
+                        className="inline-flex items-center gap-1 rounded border border-zinc-300 dark:border-zinc-700 px-2.5 py-1.5 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                      >
+                        <Smartphone className="h-3.5 w-3.5" /> UPI Pay
+                      </a>
+                    )}
+                    <button
+
+                    <span className="text-xs text-zinc-400">Ready to settle</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
