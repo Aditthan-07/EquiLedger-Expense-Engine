@@ -120,3 +120,27 @@ export function StatsTab({ stats }: { stats: StatsResponse | null }) {
   );
 }
 
+export function ActivityTab({ activity }: { activity: ActivityEntry[] }) {
+  return (
+    <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5">
+      <h2 className="text-lg font-semibold mb-3">Activity</h2>
+      {activity.length === 0 ? (
+        <p className="text-sm text-zinc-400">No group activity recorded yet.</p>
+      ) : (
+        <div className="divide-y divide-zinc-200 dark:divide-zinc-800">
+          {activity.map((entry) => (
+            <div key={entry.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+              <div>
+                <span className="mr-2 rounded bg-zinc-100 dark:bg-zinc-800 px-1.5 py-0.5 text-[11px] font-mono text-emerald-500">
+                  {entry.action}
+                </span>
+                <span>{entry.summary}</span>
+              </div>
+              <span className="text-xs text-zinc-500 shrink-0">{entry.created_at.replace('T', ' ').replace('Z', '')}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
