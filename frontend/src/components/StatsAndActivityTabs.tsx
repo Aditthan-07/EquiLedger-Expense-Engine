@@ -65,7 +65,58 @@ export function StatsTab({ stats }: { stats: StatsResponse | null }) {
         </div>
       </div>
 
+      <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5">
+        <h3 className="text-base font-semibold mb-3">Spending by participant</h3>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-zinc-200 dark:border-zinc-800 text-xs text-zinc-500 dark:text-zinc-400">
+              <tr>
+                <th className="py-2 pr-3">Participant</th>
+                <th className="py-2 px-3">Paid</th>
+                <th className="py-2 px-3">Count</th>
+                <th className="py-2 pl-3">Share</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
+              {stats.by_participant.map((row) => (
+                <tr key={row.participant_id}>
+                  <td className="py-2.5 pr-3 font-medium">{row.name}</td>
+                  <td className="py-2.5 px-3 tabular-nums">
+                    {formatMinor(row.paid_minor, stats.currency)}{' '}
+                    <span className="text-xs text-zinc-400">({row.paid_pct}%)</span>
+                  </td>
+                  <td className="py-2.5 px-3 tabular-nums">{row.expense_count}</td>
+                  <td className="py-2.5 pl-3 tabular-nums">{formatMinor(row.share_minor, stats.currency)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
 
+      <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5">
+        <h3 className="text-base font-semibold mb-3">Spending by category</h3>
+        {stats.by_category.length === 0 ? (
+          <p className="text-sm text-zinc-400">No expense categories recorded yet.</p>
+        ) : (
+          <div className="space-y-3">
+            {stats.by_category.map((cat) => (
+              <div key={cat.category}>
+                <div className="flex justify-between text-xs mb-1">
+                  <span className="font-medium">{cat.category}</span>
+                  <span className="tabular-nums text-zinc-400">
+                    {formatMinor(cat.amount_minor, stats.currency)} ({cat.pct}%)
+                  </span>
+                </div>
+                <div className="h-2 w-full rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden">
+                  <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${Math.min(100, cat.pct)}%` }} />
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
+
