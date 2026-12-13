@@ -313,12 +313,319 @@ export function ExpensesTab({
         </div>
       </div>
 
-
       {showForm && (
-        <form onSubmit={handleSubmit} className="rounded-lg border border-emerald-500/40 bg-zinc-900 p-5">
+        <form
+          onSubmit={handleSubmit}
+          className="rounded-lg border border-emerald-500/40 bg-white dark:bg-zinc-900 p-5 space-y-4"
+        >
           <h3 className="text-base font-semibold">{editingId ? 'Edit expense' : 'Create expense'}</h3>
+          {error && (
+            <div role="alert" className="rounded-md bg-rose-500/10 border border-rose-500/40 px-3 py-2 text-xs text-rose-400">
+              {error}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-medium text-zinc-500 dark:text-zinc-300 mb-1" htmlFor="exp-title">
+                Expense title
+              </label>
+              <input
+                id="exp-title"
+                type="text"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="e.g. Beach Dinner"
+                className="w-full rounded-md border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-zinc-500 dark:text-zinc-300 mb-1" htmlFor="exp-date">
+                Expense date
+              </label>
+              <input
+                id="exp-date"
+                type="date"
+                value={expenseDate}
+                onChange={(e) => setExpenseDate(e.target.value)}
+                className="w-full rounded-md border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-zinc-500 dark:text-zinc-300 mb-1" htmlFor="exp-amount">
+                Amount ({symbol} {group.currency})
+              </label>
+              <input
+                id="exp-amount"
+                type="number"
+                step={group.currency === 'JPY' ? '1' : '0.01'}
+                min="0"
+                value={amountInput}
+                onChange={(e) => setAmountInput(e.target.value)}
+                placeholder="0.00"
+                className="w-full rounded-md border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-zinc-500 dark:text-zinc-300 mb-1" htmlFor="exp-cat">
+                Category
+              </label>
+              <select
+                id="exp-cat"
+                value={category}
+                disabled={isReimbursement}
+                onChange={(e) => setCategory(e.target.value)}
+                className="w-full rounded-md border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+              >
+                {categories.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-zinc-500 dark:text-zinc-300 mb-1" htmlFor="exp-payer">
+                Paid by
+              </label>
+              <select
+                id="exp-payer"
+                value={paidById}
+                onChange={(e) => setPaidById(e.target.value)}
+                className="w-full rounded-md border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+              >
+                {group.participants.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-zinc-500 dark:text-zinc-300 mb-1" htmlFor="exp-mode">
+                Split mode
+              </label>
+              <select
+                id="exp-mode"
+                value={splitMode}
+                onChange={(e) => setSplitMode(e.target.value as SplitMode)}
+                className="w-full rounded-md border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+              >
+                {(Object.keys(SPLIT_MODE_LABELS) as SplitMode[]).map((mode) => (
+                  <option key={mode} value={mode}>
+                    {SPLIT_MODE_LABELS[mode]}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <label className="inline-flex items-center gap-2 text-xs text-zinc-400 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={isReimbursement}
+              onChange={(e) => setIsReimbursement(e.target.checked)}
+              className="rounded border-zinc-700 accent-emerald-500"
+            />
+            This is a reimbursement
+          </label>
+
+          <div>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-medium text-zinc-400">Paid for</span>
+                {livePreview.summaryText && (
+                  <span
+                    className={`rounded px-2 py-0.5 text-[11px] font-medium ${
+                      livePreview.isValid
+                        ? 'bg-emerald-500/15 text-emerald-400'
+                        : 'bg-amber-500/15 text-amber-400'
+                    }`}
+                  >
+                    {livePreview.summaryText}
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setSelectedIds(
+                    selectedIds.length === group.participants.length ? [] : group.participants.map((p) => p.id)
+                  )
+                }
+                className="text-xs text-emerald-500 hover:text-emerald-400"
+              >
+                {selectedIds.length === group.participants.length ? 'Select none' : 'Select all'}
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {group.participants.map((p) => {
+                const checked = selectedIds.includes(p.id);
+                const previewAmt = livePreview.map[p.id];
+                return (
+                  <div
+                    key={p.id}
+                    className="flex items-center justify-between gap-2 rounded-md border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-3 py-2"
+                  >
+                    <label className="inline-flex items-center gap-2 text-sm cursor-pointer min-w-0">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleParticipant(p.id)}
+                        className="accent-emerald-500"
+                      />
+                      <span className="truncate">{p.name}</span>
+                    </label>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {checked && previewAmt !== undefined && (
+                        <span className="text-[11px] text-zinc-400 tabular-nums">
+                          {formatMinor(previewAmt, group.currency)}
+                        </span>
+                      )}
+                      {checked && splitMode !== 'EVENLY' && (
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          aria-label={`${p.name} split input`}
+                          value={weights[p.id] ?? (splitMode === 'BY_SHARES' ? '1' : '')}
+                          onChange={(e) => setWeights((prev) => ({ ...prev, [p.id]: e.target.value }))}
+                          placeholder={splitMode === 'BY_PERCENTAGE' ? '%' : splitMode === 'BY_AMOUNT' ? symbol : '1'}
+                          className="w-20 rounded border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2 py-1 text-right text-xs focus:border-emerald-500 focus:outline-none"
+                        />
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-zinc-500 dark:text-zinc-300 mb-1" htmlFor="exp-notes">
+              Notes
+            </label>
+            <input
+              id="exp-notes"
+              type="text"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Optional note or receipt reference"
+              className="w-full rounded-md border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+            />
+          </div>
+
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setShowForm(false);
+                resetForm();
+              }}
+              className="rounded-md border border-zinc-300 dark:border-zinc-700 px-3.5 py-2 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="rounded-md bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+            >
+              {submitting ? 'Saving…' : editingId ? 'Save changes' : 'Create'}
+            </button>
+          </div>
         </form>
       )}
+
+      <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 divide-y divide-zinc-200 dark:divide-zinc-800">
+        {expenses.length === 0 ? (
+          <p className="p-8 text-center text-sm text-zinc-500 dark:text-zinc-400">
+            No expenses yet. Click &ldquo;Create expense&rdquo; above to add the first one!
+          </p>
+        ) : (
+          expenses.map((exp) => {
+            const isOpen = expandedId === exp.id;
+            return (
+              <div key={exp.id} className="p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-medium text-sm">{exp.title}</span>
+                      <span className="rounded bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 text-[11px] text-zinc-500 dark:text-zinc-300">
+                        {exp.category}
+                      </span>
+                      {exp.is_reimbursement && (
+                        <span className="rounded bg-emerald-500/15 px-2 py-0.5 text-[11px] text-emerald-400">
+                          Reimbursement
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                      Paid by <strong className="text-zinc-700 dark:text-zinc-200">{exp.paid_by_name}</strong> ·{' '}
+                      {exp.expense_date} · {exp.split_mode.toLowerCase().replace('_', ' ')}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span className="font-semibold text-sm tabular-nums mr-1">
+                      {formatMinor(exp.amount_minor, group.currency)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setExpandedId(isOpen ? null : exp.id)}
+                      aria-label={`Toggle details for ${exp.title}`}
+                      className="rounded p-1 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                    >
+                      {isOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => startEdit(exp)}
+                      aria-label={`Edit ${exp.title}`}
+                      className="rounded p-1 text-zinc-400 hover:text-emerald-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onDeleteExpense(exp.id)}
+                      aria-label={`Delete ${exp.title}`}
+                      className="rounded p-1 text-rose-500 hover:bg-rose-500/10"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+
+                {isOpen && (
+                  <div className="mt-3 rounded-md bg-zinc-50 dark:bg-zinc-950 p-3 text-xs space-y-1.5 border border-zinc-200 dark:border-zinc-800">
+                    {exp.notes && <p className="text-zinc-400 italic mb-1.5">Note: {exp.notes}</p>}
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      {exp.splits.map((s) => (
+                        <div
+                          key={s.participant_id}
+                          className="flex justify-between rounded bg-white dark:bg-zinc-900 px-2.5 py-1.5 border border-zinc-200 dark:border-zinc-800"
+                        >
+                          <span>{s.participant_name}</span>
+                          <span className="font-medium tabular-nums">
+                            {formatMinor(s.amount_minor, group.currency)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })
+        )}
+      </div>
     </div>
   );
 }
