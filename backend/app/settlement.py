@@ -39,3 +39,55 @@ def compute_net_balances(
 
     return balances
 
+
+def simplify_debts(balances: Dict[str, int]) -> List[SettlementTransfer]:
+    """
+    Compute minimum-transfer cash flow settlements using greedy creditor/debtor matching.
+    Guarantees zero rounding drift and eliminates redundant intermediate transfers.
+    """
+    creditors = [[pid, amt] for pid, amt in balances.items() if amt > 0]
+    debtors = [[pid, -amt] for pid, amt in balances.items() if amt < 0]
+
+    # Sort descending by amount, tie-breaking by participant ID for deterministic output
+    creditors.sort(key=lambda item: (-item[1], item[0]))
+    debtors.sort(key=lambda item: (-item[1], item[0]))
+
+    transfers: List[SettlementTransfer] = []
+    c_idx = 0
+    d_idx = 0
+
+    while c_idx < len(creditors) and d_idx < len(debtors):
+        cred_id, cred_amt = creditors[c_idx]
+        debt_id, debt_amt = debtors[d_idx]
+
+        settled = min(cred_amt, debt_amt)
+        if settled > 0:
+            transfers.append(
+                SettlementTransfer(from_id=debt_id, to_id=cred_id, amount_minor=settled)
+            )
+
+        creditors[c_idx][1] -= settled
+        debtors[d_idx][1] -= settled
+
+        if creditors[c_idx][1] == 0:
+            c_idx += 1
+        if debtors[d_idx][1] == 0:
+            d_idx += 1
+
+    return transfers
+
+
+def compute_pairwise_transfer_count(expenses: List[dict]) -> int:
+    """Estimate unsimplified pairwise debtor->creditor edges across recorded expenses."""
+    edges: Dict[tuple, int] = {}
+    for exp in expenses:
+        payer = exp["paid_by_id"]
+        for split in exp.get("splits", []):
+            debtor = split["participant_id"]
+            amt = int(split["amount_minor"])
+            if debtor != payer and amt > 0:
+                pair = tuple(sorted((debtor, payer)))
+                sign = 1 if debtor == pair[0] else -1
+                edges[pair] = edges.get(pair, 0) + sign * amt
+    return sum(1 for val in edges.values() if val != 0)
+
