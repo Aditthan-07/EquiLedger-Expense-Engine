@@ -1,0 +1,39 @@
+import type { ActivityEntry, GroupDetail, StatsResponse } from '../types';
+import { formatMinor } from '../utils/format';
+
+export function InformationTab({ group, onEditClick }: { group: GroupDetail; onEditClick: () => void }) {
+  return (
+    <div className="space-y-4">
+      <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5">
+        <div className="flex items-center justify-between mb-2">
+          <h2 className="text-lg font-semibold">Group information</h2>
+          <button
+            type="button"
+            onClick={onEditClick}
+            className="text-xs font-medium text-emerald-500 hover:text-emerald-400"
+          >
+            Edit in Settings
+          </button>
+        </div>
+        <p className="text-sm text-zinc-600 dark:text-zinc-300 whitespace-pre-wrap">
+          {group.information || 'No group notes added yet.'}
+        </p>
+      </div>
+
+      <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5">
+        <h3 className="text-base font-semibold mb-3">Participant directory</h3>
+        <div className="divide-y divide-zinc-200 dark:divide-zinc-800 text-sm">
+          {group.participants.map((p) => (
+            <div key={p.id} className="flex items-center justify-between py-2">
+              <span className="font-medium">{p.name}</span>
+              <span className="text-xs text-zinc-500 dark:text-zinc-400">
+                {p.upi_id ? `UPI: ${p.upi_id}` : 'No UPI ID configured'}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
