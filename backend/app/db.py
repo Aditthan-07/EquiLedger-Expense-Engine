@@ -283,3 +283,117 @@ class EquiLedgerStore:
             cur = conn.execute("DELETE FROM groups WHERE id = ?", (group_id,))
             return cur.rowcount > 0
 
+    def list_expenses(self, group_id: str, query: str = "") -> List[dict]:
+        q = query.strip().lower()
+        with self._connect() as conn:
+            exp_rows = conn.execute(
+                """
+                SELECT e.*, p.name AS paid_by_name
+                FROM expenses e
+                JOIN participants p ON p.id = e.paid_by_id
+                WHERE e.group_id = ?
+                ORDER BY e.expense_date DESC, e.created_at DESC
+                """,
+                (group_id,),
+            ).fetchall()
+
+            results = []
+            for row in exp_rows:
+                item = dict(row)
+                item["is_reimbursement"] = bool(item["is_reimbursement"])
+                split_rows = conn.execute(
+                    """
+                    SELECT es.participant_id, es.amount_minor, es.weight, p.name AS participant_name
+                    FROM expense_splits es
+                    JOIN participants p ON p.id = es.participant_id
+                    WHERE es.expense_id = ?
+                    ORDER BY p.position ASC
+                    """,
+                    (item["id"],),
+                ).fetchall()
+                item["splits"] = [dict(s) for s in split_rows]
+
+                if q:
+                    haystack = " ".join(
+                        [item["title"], item["category"], item["notes"], item["paid_by_name"]]
+                    ).lower()
+                    if q not in haystack:
+                        continue
+                results.append(item)
+            return results
+
+    def add_expense(
+        self,
+        group_id: str,
+        title: str,
+        expense_date: str,
+        amount_minor: int,
+        category: str,
+        paid_by_id: str,
+        split_mode: SplitMode,
+        splits: List[dict],
+        is_reimbursement: bool = False,
+        notes: str = "",
+    ) -> dict:
+        clean_title = title.strip()
+        if not clean_title:
+            raise ValueError("Expense title cannot be empty")
+
+        with self._connect() as conn:
+            grp = conn.execute("SELECT id FROM groups WHERE id = ?", (group_id,)).fetchone()
+            if not grp:
+                raise LookupError(f"Group '{group_id}' not found")
+
+            valid_pids = {
+                row["id"]
+                for row in conn.execute("SELECT id FROM participants WHERE group_id = ?", (group_id,)).fetchall()
+            }
+            if paid_by_id not in valid_pids:
+                raise ValueError("Payer is not a member of this group")
+
+            allocs = [(s["participant_id"], float(s.get("weight", 1.0))) for s in splits]
+            for pid, _ in allocs:
+                if pid not in valid_pids:
+                    raise ValueError(f"Split participant '{pid}' is not a member of this group")
+
+            computed: Dict[str, int] = compute_splits(
+                total_minor=amount_minor,
+                split_mode=split_mode,
+                allocations=allocs,
+            )
+
+            expense_id = _new_id("exp_")
+            now = _utc_now_iso()
+            conn.execute(
+                """
+                INSERT INTO expenses
+                (id, group_id, title, expense_date, amount_minor, category, paid_by_id, split_mode, is_reimbursement, notes, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    expense_id,
+                    group_id,
+                    clean_title,
+                    expense_date,
+                    int(amount_minor),
+                    category.strip() or "General",
+                    paid_by_id,
+                    split_mode.value,
+                    1 if is_reimbursement else 0,
+                    notes.strip(),
+                    now,
+                ),
+            )
+
+            weight_by_pid = dict(allocs)
+            for pid, share_minor in computed.items():
+                conn.execute(
+                    "INSERT INTO expense_splits (expense_id, participant_id, amount_minor, weight) VALUES (?, ?, ?, ?)",
+                    (expense_id, pid, int(share_minor), float(weight_by_pid[pid])),
+                )
+
+            action = "REIMBURSEMENT_RECORDED" if is_reimbursement else "EXPENSE_ADDED"
+            self._log(conn, group_id, action, f"{clean_title} ({split_mode.value})")
+
+        return next(e for e in self.list_expenses(group_id) if e["id"] == expense_id)
+
