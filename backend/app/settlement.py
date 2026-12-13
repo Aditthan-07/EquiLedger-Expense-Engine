@@ -91,3 +91,22 @@ def compute_pairwise_transfer_count(expenses: List[dict]) -> int:
                 edges[pair] = edges.get(pair, 0) + sign * amt
     return sum(1 for val in edges.values() if val != 0)
 
+
+def build_upi_deep_link(
+    upi_id: str,
+    payee_name: str,
+    amount_minor: int,
+    currency_code: str = "INR",
+    note: str = "EquiLedger Settlement",
+) -> str:
+    """Build a standard NPCI UPI intent link when payee has a UPI ID and currency is INR."""
+    clean_upi = (upi_id or "").strip()
+    if not clean_upi or currency_code.upper() != "INR" or amount_minor <= 0:
+        return ""
+    major_str = f"{amount_minor / 100:.2f}"
+    return (
+        f"upi://pay?pa={quote(clean_upi)}"
+        f"&pn={quote(payee_name.strip())}"
+        f"&am={major_str}&cu=INR&tn={quote(note.strip())}"
+    )
+
