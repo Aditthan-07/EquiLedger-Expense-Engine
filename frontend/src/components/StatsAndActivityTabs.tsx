@@ -37,3 +37,35 @@ export function InformationTab({ group, onEditClick }: { group: GroupDetail; onE
   );
 }
 
+export function StatsTab({ stats }: { stats: StatsResponse | null }) {
+  if (!stats) {
+    return (
+      <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 text-sm text-zinc-400">
+        Loading stats…
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5">
+          <p className="text-xs text-zinc-500 dark:text-zinc-400">Total group spendings</p>
+          <p className="mt-1 text-2xl font-bold text-emerald-500 tabular-nums">
+            {formatMinor(stats.total_spend_minor, stats.currency)}
+          </p>
+          <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{stats.expense_count} expenses logged</p>
+        </div>
+        <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5">
+          <p className="text-xs text-zinc-500 dark:text-zinc-400">Recorded reimbursements</p>
+          <p className="mt-1 text-2xl font-bold tabular-nums">
+            {formatMinor(stats.total_reimbursements_minor, stats.currency)}
+          </p>
+          <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{stats.reimbursement_count} settlements recorded</p>
+        </div>
+      </div>
+
+
+    </div>
+  );
+}
