@@ -61,3 +61,26 @@ def compute_group_stats(
             }
         )
 
+    by_category = [
+        {
+            "category": cat,
+            "amount_minor": amt,
+            "pct": round((amt / total_spend_minor) * 100.0, 1) if total_spend_minor > 0 else 0.0,
+        }
+        for cat, amt in sorted(category_map.items(), key=lambda x: (-x[1], x[0]))
+    ]
+
+    over_time = [
+        {"date": day, "amount_minor": amt}
+        for day, amt in sorted(daily_map.items())
+    ]
+
+    return {
+        "total_spend_minor": total_spend_minor,
+        "total_reimbursements_minor": total_reimbursements_minor,
+        "expense_count": sum(1 for e in expenses if not e.get("is_reimbursement")),
+        "reimbursement_count": sum(1 for e in expenses if e.get("is_reimbursement")),
+        "by_participant": by_participant,
+        "by_category": by_category,
+        "over_time": over_time,
+    }
