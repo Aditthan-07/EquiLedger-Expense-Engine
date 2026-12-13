@@ -13,9 +13,11 @@ import {
 } from 'lucide-react';
 import { api } from './api';
 import { BalancesTab } from './components/BalancesTab';
+import { EmptyGroupOnboarding } from './components/EmptyGroupOnboarding';
 import { ExpensesTab } from './components/ExpensesTab';
 import { GroupsModal } from './components/GroupsModal';
 import { SettingsTab } from './components/SettingsTab';
+import { SplashScreen } from './components/SplashScreen';
 import { ActivityTab, InformationTab, StatsTab } from './components/StatsAndActivityTabs';
 import type {
   ActivityEntry,
@@ -39,7 +41,8 @@ const TABS: Array<{ key: TabKey; label: string; Icon: typeof Receipt }> = [
   { key: 'settings', label: 'Settings', Icon: Settings },
 ];
 
-export default function App() {
+export default function App({ skipSplash = false }: { skipSplash?: boolean }) {
+  const [showSplash, setShowSplash] = useState(!skipSplash);
   const [darkMode, setDarkMode] = useState(true);
   const [activeTab, setActiveTab] = useState<TabKey>('expenses');
   const [currencies, setCurrencies] = useState<CurrencyOption[]>([
@@ -125,8 +128,14 @@ export default function App() {
     setTimeout(() => setShareToast(false), 2000);
   };
 
+  const handleSplashDone = useCallback(() => {
+    setShowSplash(false);
+  }, []);
+
   return (
     <div className="min-h-screen bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100 transition-colors">
+      {showSplash && <SplashScreen onComplete={handleSplashDone} />}
+
       <header className="sticky top-0 z-30 border-b border-zinc-200 dark:border-zinc-800 bg-white/95 dark:bg-zinc-950/95 backdrop-blur">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
           <button
@@ -168,9 +177,14 @@ export default function App() {
         )}
 
         {ready && !group ? (
-          <div className="rounded-lg border border-zinc-800 bg-zinc-900 p-6 text-sm text-zinc-400">
-            No groups created yet. Use Groups to create your first shared ledger.
-          </div>
+          <EmptyGroupOnboarding
+            currencies={currencies}
+            onCreateGroup={async (payload) => {
+              const created = await api.createGroup(payload);
+              await refreshActive(created.id);
+              setActiveTab('expenses');
+            }}
+          />
         ) : group ? (
           <div className="animate-workspace-in space-y-5">
             <div>
