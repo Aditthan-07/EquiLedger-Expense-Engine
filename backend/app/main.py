@@ -176,3 +176,140 @@ def create_app(
             raise HTTPException(status_code=404, detail=f"Expense '{expense_id}' not found")
         return {"deleted": True, "id": expense_id}
 
+    @app.get("/api/groups/{group_id}/balances")
+    def get_balances(group_id: str):
+        grp = _require_group(group_id)
+        expenses = store.list_expenses(group_id)
+        participants = grp["participants"]
+        by_id = {p["id"]: p for p in participants}
+        net = compute_net_balances(list(by_id.keys()), expenses)
+        transfers = simplify_debts(net)
+        pairwise_count = compute_pairwise_transfer_count(expenses)
+        total_spend_minor = sum(int(e["amount_minor"]) for e in expenses if not e["is_reimbursement"])
+
+        balance_rows = [
+            {
+                "participant_id": p["id"],
+                "name": p["name"],
+                "upi_id": p["upi_id"],
+                "net_minor": net[p["id"]],
+                "formatted": format_minor_units(net[p["id"]], grp["currency"]),
+            }
+            for p in participants
+        ]
+        transfer_rows = [
+            {
+                "from_id": t.from_id,
+                "from_name": by_id[t.from_id]["name"],
+                "to_id": t.to_id,
+                "to_name": by_id[t.to_id]["name"],
+                "to_upi_id": by_id[t.to_id]["upi_id"],
+                "amount_minor": t.amount_minor,
+                "formatted": format_minor_units(t.amount_minor, grp["currency"]),
+                "upi_link": build_upi_deep_link(
+                    by_id[t.to_id]["upi_id"],
+                    by_id[t.to_id]["name"],
+                    t.amount_minor,
+                    grp["currency"],
+                    note=f"{grp['name']} settlement",
+                ),
+            }
+            for t in transfers
+        ]
+        whatsapp_text = build_whatsapp_summary(
+            group_name=grp["name"],
+            currency_code=grp["currency"],
+            participants_by_id={pid: p["name"] for pid, p in by_id.items()},
+            transfers=transfers,
+            total_spend_minor=total_spend_minor,
+        )
+
+        return {
+            "currency": grp["currency"],
+            "balances": balance_rows,
+            "reimbursements": transfer_rows,
+            "raw_pairwise_count": pairwise_count,
+            "simplified_count": len(transfer_rows),
+            "transfers_saved": max(0, pairwise_count - len(transfer_rows)),
+            "whatsapp_summary": whatsapp_text,
+        }
+
+    @app.post("/api/groups/{group_id}/settle", status_code=201)
+    def settle_transfer(group_id: str, payload: SettleTransferRequest):
+        grp = _require_group(group_id)
+        by_id = {p["id"]: p["name"] for p in grp["participants"]}
+        if payload.from_id not in by_id or payload.to_id not in by_id:
+            raise HTTPException(status_code=400, detail="Both participants must belong to this group")
+        if payload.from_id == payload.to_id:
+            raise HTTPException(status_code=400, detail="Payer and recipient must be different participants")
+
+        today = payload.expense_date or datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        title = f"Settlement: {by_id[payload.from_id]} → {by_id[payload.to_id]}"
+        return store.add_expense(
+            group_id=group_id,
+            title=title,
+            expense_date=today,
+            amount_minor=payload.amount_minor,
+            category="Reimbursement",
+            paid_by_id=payload.from_id,
+            split_mode=SplitMode.BY_AMOUNT,
+            splits=[{"participant_id": payload.to_id, "weight": float(payload.amount_minor)}],
+            is_reimbursement=True,
+            notes=payload.notes,
+        )
+
+    @app.get("/api/groups/{group_id}/stats")
+    def get_stats(group_id: str):
+        grp = _require_group(group_id)
+        expenses = store.list_expenses(group_id)
+        return {
+            "currency": grp["currency"],
+            **compute_group_stats(grp["participants"], expenses),
+        }
+
+    @app.get("/api/groups/{group_id}/activity")
+    def get_activity(group_id: str):
+        _require_group(group_id)
+        return {"activity": store.list_activity(group_id)}
+
+    @app.get("/api/groups/{group_id}/export/csv")
+    def export_csv(group_id: str):
+        grp = _require_group(group_id)
+        expenses = store.list_expenses(group_id)
+        buf = io.StringIO()
+        writer = csv.writer(buf)
+        writer.writerow(["Date", "Title", "Category", "Paid By", "Amount", "Currency", "Split Mode", "Reimbursement", "Notes"])
+        for exp in expenses:
+            writer.writerow(
+                [
+                    exp["expense_date"],
+                    exp["title"],
+                    exp["category"],
+                    exp["paid_by_name"],
+                    format_minor_units(exp["amount_minor"], grp["currency"]),
+                    grp["currency"],
+                    exp["split_mode"],
+                    "Yes" if exp["is_reimbursement"] else "No",
+                    exp["notes"],
+                ]
+            )
+        return PlainTextResponse(
+            content=buf.getvalue(),
+            media_type="text/csv",
+            headers={"Content-Disposition": f'attachment; filename="equiledger-{group_id}.csv"'},
+        )
+
+    @app.get("/api/groups/{group_id}/export/json")
+    def export_json(group_id: str):
+        grp = _require_group(group_id)
+        expenses = store.list_expenses(group_id)
+        return JSONResponse({"group": grp, "expenses": expenses})
+
+    dist_dir = Path(__file__).resolve().parent.parent.parent / "frontend" / "dist"
+    if dist_dir.exists():
+        app.mount("/", StaticFiles(directory=str(dist_dir), html=True), name="static")
+
+    return app
+
+
+app = create_app()
