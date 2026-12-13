@@ -1,0 +1,1 @@
+"""EquiLedger FastAPI application package."""
