@@ -95,3 +95,36 @@ def compute_splits(
         base = total_minor // count
         return _distribute_remainder([base] * count, total_minor, pids)
 
+    if split_mode == SplitMode.BY_SHARES:
+        weights = [w for _, w in items]
+        if any(w < 0 for w in weights):
+            raise ValueError("Split shares cannot be negative")
+        total_weight = sum(weights)
+        if total_weight <= 0:
+            raise ValueError("Total split shares must be greater than zero")
+        # Largest-remainder method (Hamilton method) for fair fractional share rounding
+        exact = [(Decimal(total_minor) * Decimal(str(w))) / Decimal(str(total_weight)) for w in weights]
+        floors = [int(x) for x in exact]
+        fracs = [(x - f, idx) for idx, (x, f) in enumerate(zip(exact, floors))]
+        fracs.sort(key=lambda pair: (-pair[0], pair[1]))
+        leftover = total_minor - sum(floors)
+        for i in range(leftover):
+            floors[fracs[i][1]] += 1
+        return dict(zip(pids, floors))
+
+    if split_mode == SplitMode.BY_PERCENTAGE:
+        pcts = [Decimal(str(w)) for _, w in items]
+        if any(p < 0 for p in pcts):
+            raise ValueError("Split percentages cannot be negative")
+        pct_sum = sum(pcts)
+        if abs(pct_sum - Decimal("100")) > Decimal("0.01"):
+            raise ValueError(f"Split percentages must sum to 100%, got {pct_sum}%")
+        exact = [(Decimal(total_minor) * p) / Decimal("100") for p in pcts]
+        floors = [int(x) for x in exact]
+        fracs = [(x - f, idx) for idx, (x, f) in enumerate(zip(exact, floors))]
+        fracs.sort(key=lambda pair: (-pair[0], pair[1]))
+        leftover = total_minor - sum(floors)
+        for i in range(leftover):
+            floors[fracs[i][1]] += 1
+        return dict(zip(pids, floors))
+
