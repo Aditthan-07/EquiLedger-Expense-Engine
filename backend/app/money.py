@@ -128,3 +128,14 @@ def compute_splits(
             floors[fracs[i][1]] += 1
         return dict(zip(pids, floors))
 
+    if split_mode == SplitMode.BY_AMOUNT:
+        raw_minor = [int(round(w)) for _, w in items]
+        if any(a < 0 for a in raw_minor):
+            raise ValueError("Exact split amounts cannot be negative")
+        if sum(raw_minor) != total_minor:
+            raise ValueError(
+                f"Exact split amounts sum ({sum(raw_minor)}) must equal expense total ({total_minor})"
+            )
+        return dict(zip(pids, raw_minor))
+
+    raise ValueError(f"Unsupported split mode: {split_mode}")
