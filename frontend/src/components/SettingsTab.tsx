@@ -134,6 +134,74 @@ export function SettingsTab({
         </div>
       </div>
 
+      <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-3">
+        <div>
+          <h3 className="text-base font-semibold">Participants</h3>
+          <p className="text-xs text-zinc-500 dark:text-zinc-400">
+            Enter the name and optional UPI ID for each participant.
+          </p>
+        </div>
+
+        <div className="space-y-2">
+          {participants.map((p, idx) => {
+            const isLocked = Boolean(p.id && lockedIds.has(p.id));
+            return (
+              <div key={p.id ?? `new-${idx}`} className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={p.name}
+                  placeholder="New participant"
+                  aria-label={`Participant ${idx + 1} name`}
+                  onChange={(e) =>
+                    setParticipants((prev) =>
+                      prev.map((row, rIdx) => (rIdx === idx ? { ...row, name: e.target.value } : row))
+                    )
+                  }
+                  className="flex-1 rounded-md border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+                />
+                <input
+                  type="text"
+                  value={p.upi_id}
+                  placeholder="UPI ID (optional)"
+                  aria-label={`Participant ${idx + 1} UPI`}
+                  onChange={(e) =>
+                    setParticipants((prev) =>
+                      prev.map((row, rIdx) => (rIdx === idx ? { ...row, upi_id: e.target.value } : row))
+                    )
+                  }
+                  className="w-36 sm:w-48 rounded-md border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+                />
+                {isLocked ? (
+                  <span
+                    title="Referenced in existing expenses"
+                    className="inline-flex items-center gap-1 rounded px-2 py-1.5 text-[11px] text-zinc-500 bg-zinc-100 dark:bg-zinc-800"
+                  >
+                    <Lock className="h-3 w-3" /> In use
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    aria-label={`Remove ${p.name || 'participant'}`}
+                    onClick={() => setParticipants((prev) => prev.filter((_, rIdx) => rIdx !== idx))}
+                    className="rounded-md p-2 text-rose-500 hover:bg-rose-500/10"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setParticipants((prev) => [...prev, { name: '', upi_id: '' }])}
+          className="rounded-md border border-zinc-300 dark:border-zinc-700 px-3 py-1.5 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800"
+        >
+          Add participant
+        </button>
+      </div>
+
 
     </form>
   );
