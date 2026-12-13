@@ -30,3 +30,28 @@ def test_even_split_remainder_preserves_exact_sum():
     assert sum(splits.values()) == 10000
     assert splits == {"a": 3334, "b": 3333, "c": 3333}
 
+
+def test_shares_and_percentage_splits_use_largest_remainder():
+    shares = compute_splits(1000, SplitMode.BY_SHARES, [("a", 1), ("b", 2), ("c", 3)])
+    assert sum(shares.values()) == 1000
+    assert shares["c"] > shares["b"] > shares["a"]
+
+    pct = compute_splits(1001, SplitMode.BY_PERCENTAGE, [("a", 33.33), ("b", 33.33), ("c", 33.34)])
+    assert sum(pct.values()) == 1001
+
+
+def test_exact_amount_split_and_validation_guards():
+    exact = compute_splits(5000, SplitMode.BY_AMOUNT, [("a", 3200), ("b", 1800)])
+    assert exact == {"a": 3200, "b": 1800}
+
+    with pytest.raises(ValueError, match="sum to 100%"):
+        compute_splits(1000, SplitMode.BY_PERCENTAGE, [("a", 50), ("b", 40)])
+
+    with pytest.raises(ValueError, match="equal expense total"):
+        compute_splits(1000, SplitMode.BY_AMOUNT, [("a", 500), ("b", 400)])
+
+    with pytest.raises(ValueError, match="Duplicate"):
+        compute_splits(1000, SplitMode.EVENLY, [("a", 1), ("a", 1)])
+
+    with pytest.raises(ValueError, match="greater than zero"):
+        compute_splits(0, SplitMode.EVENLY, [("a", 1)])
