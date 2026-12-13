@@ -1,21 +1,61 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Moon, Receipt, Scale, Scissors, Share2, Sun } from 'lucide-react';
+import {
+  Activity,
+  BarChart2,
+  Info,
+  Moon,
+  Receipt,
+  Scale,
+  Scissors,
+  Settings,
+  Share2,
+  Sun,
+} from 'lucide-react';
 import { api } from './api';
 import { BalancesTab } from './components/BalancesTab';
 import { ExpensesTab } from './components/ExpensesTab';
-import type { BalancesResponse, Expense, GroupDetail } from './types';
+import { GroupsModal } from './components/GroupsModal';
+import { SettingsTab } from './components/SettingsTab';
+import { ActivityTab, InformationTab, StatsTab } from './components/StatsAndActivityTabs';
+import type {
+  ActivityEntry,
+  BalancesResponse,
+  CurrencyOption,
+  Expense,
+  GroupDetail,
+  GroupSummary,
+  SplitMode,
+  StatsResponse,
+} from './types';
 
-type TabKey = 'expenses' | 'balances';
+type TabKey = 'expenses' | 'balances' | 'information' | 'stats' | 'activity' | 'settings';
+
+const TABS: Array<{ key: TabKey; label: string; Icon: typeof Receipt }> = [
+  { key: 'expenses', label: 'Expenses', Icon: Receipt },
+  { key: 'balances', label: 'Balances', Icon: Scale },
+  { key: 'information', label: 'Information', Icon: Info },
+  { key: 'stats', label: 'Stats', Icon: BarChart2 },
+  { key: 'activity', label: 'Activity', Icon: Activity },
+  { key: 'settings', label: 'Settings', Icon: Settings },
+];
 
 export default function App() {
   const [darkMode, setDarkMode] = useState(true);
   const [activeTab, setActiveTab] = useState<TabKey>('expenses');
+  const [currencies, setCurrencies] = useState<CurrencyOption[]>([
+    { code: 'INR', name: 'Indian Rupee (INR)', symbol: '₹', minor_units: 2 },
+  ]);
   const [categories, setCategories] = useState<string[]>(['General']);
+  const [groups, setGroups] = useState<GroupSummary[]>([]);
   const [group, setGroup] = useState<GroupDetail | null>(null);
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [balances, setBalances] = useState<BalancesResponse | null>(null);
+  const [stats, setStats] = useState<StatsResponse | null>(null);
+  const [activity, setActivity] = useState<ActivityEntry[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
+  const [showGroupsModal, setShowGroupsModal] = useState(false);
   const [shareToast, setShareToast] = useState(false);
+  const [activeUserId, setActiveUserId] = useState<string>('');
   const [loadError, setLoadError] = useState('');
   const [ready, setReady] = useState(false);
 
@@ -24,20 +64,27 @@ export default function App() {
   }, [darkMode]);
 
   const loadGroupData = useCallback(async (groupId: string, q = '') => {
-    const [grpRes, expRes, balRes] = await Promise.all([
+    const [grpRes, expRes, balRes, statsRes, actRes] = await Promise.all([
       api.getGroup(groupId),
       api.listExpenses(groupId, q),
       api.getBalances(groupId),
+      api.getStats(groupId),
+      api.getActivity(groupId),
     ]);
     setGroup(grpRes);
     setExpenses(expRes.expenses);
     setBalances(balRes);
+    setStats(statsRes);
+    setActivity(actRes.activity);
+    setActiveUserId(localStorage.getItem(`equiledger_active_user_${groupId}`) || '');
   }, []);
 
   const bootstrap = useCallback(async () => {
     try {
       const [metaRes, listRes] = await Promise.all([api.getMeta(), api.listGroups()]);
+      setCurrencies(metaRes.currencies);
       setCategories(metaRes.categories);
+      setGroups(listRes.groups);
       if (listRes.groups.length > 0) {
         await loadGroupData(listRes.groups[0].id);
       } else {
@@ -59,74 +106,149 @@ export default function App() {
     api.listExpenses(group.id, searchQuery).then((res) => setExpenses(res.expenses));
   }, [group?.id, searchQuery]);
 
+  const refreshActive = async (targetId?: string) => {
+    const id = targetId ?? group?.id;
+    if (!id) return;
+    const listRes = await api.listGroups();
+    setGroups(listRes.groups);
+    await loadGroupData(id, searchQuery);
+  };
+
   const handleShare = async () => {
     if (!balances) return;
     try {
       await navigator.clipboard?.writeText(balances.whatsapp_summary);
     } catch {
-      // ignore clipboard restrictions
+      // ignore clipboard errors in restricted browsers
     }
     setShareToast(true);
     setTimeout(() => setShareToast(false), 2000);
-  };
-
-  const refreshActive = async () => {
-    if (!group) return;
-    await loadGroupData(group.id, searchQuery);
   };
 
   return (
     <div className="min-h-screen bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100 transition-colors">
       <header className="sticky top-0 z-30 border-b border-zinc-200 dark:border-zinc-800 bg-white/95 dark:bg-zinc-950/95 backdrop-blur">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
-          <div className="flex items-center gap-2">
-            <Scissors className="h-5 w-5 text-emerald-500" />
-            <span className="text-lg font-bold tracking-tight text-emerald-500">EquiLedger</span>
-          </div>
           <button
             type="button"
-            aria-label="Toggle theme"
-            onClick={() => setDarkMode((d) => !d)}
-            className="rounded-md p-1.5 text-emerald-500 hover:bg-zinc-100 dark:hover:bg-zinc-900"
+            onClick={() => setActiveTab('expenses')}
+            className="flex items-center gap-2 text-left"
           >
-            {darkMode ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+            <Scissors className="h-5 w-5 text-emerald-500" />
+            <span className="text-lg font-bold tracking-tight text-emerald-500">EquiLedger</span>
           </button>
+
+          <div className="flex items-center gap-4 text-sm">
+            {groups.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowGroupsModal(true)}
+                className="font-medium text-emerald-500 hover:text-emerald-400"
+              >
+                Groups
+              </button>
+            )}
+            <button
+              type="button"
+              aria-label="Toggle theme"
+              onClick={() => setDarkMode((d) => !d)}
+              className="rounded-md p-1.5 text-emerald-500 hover:bg-zinc-100 dark:hover:bg-zinc-900"
+            >
+              {darkMode ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+            </button>
+          </div>
         </div>
       </header>
+
       <main className="mx-auto max-w-3xl px-4 py-7">
         {loadError && (
           <div className="mb-4 rounded-md border border-rose-500/40 bg-rose-500/10 p-3 text-sm text-rose-400">
             {loadError}
           </div>
         )}
-        {ready && group ? (
-          <div className="space-y-5">
-            <h1 className="text-2xl font-bold tracking-tight">{group.name}</h1>
-            <nav role="tablist" aria-label="Group sections" className="inline-flex gap-1 rounded-lg bg-zinc-900 p-1">
-              <button type="button" role="tab" aria-selected={activeTab === 'expenses'} onClick={() => setActiveTab('expenses')} className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium">
-                <Receipt className="h-3.5 w-3.5" /> Expenses
-              </button>
-              <button type="button" role="tab" aria-selected={activeTab === 'balances'} onClick={() => setActiveTab('balances')} className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium">
-                <Scale className="h-3.5 w-3.5" /> Balances
-              </button>
-            </nav>
-            <button type="button" onClick={handleShare} aria-label="Share group settlement summary" className="ml-2 inline-flex items-center gap-1.5 rounded-md bg-emerald-600 p-2 text-white">
-              <Share2 className="h-4 w-4" />
-              {shareToast && <span className="text-xs font-medium pr-1">Copied</span>}
-            </button>
+
+        {ready && !group ? (
+          <div className="rounded-lg border border-zinc-800 bg-zinc-900 p-6 text-sm text-zinc-400">
+            No groups created yet. Use Groups to create your first shared ledger.
+          </div>
+        ) : group ? (
+          <div className="animate-workspace-in space-y-5">
+            <div>
+              <h1 className="text-2xl font-bold tracking-tight mb-3">{group.name}</h1>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <nav
+                  role="tablist"
+                  aria-label="Group sections"
+                  className="inline-flex flex-wrap items-center gap-1 rounded-lg bg-zinc-200/80 dark:bg-zinc-900 p-1 border border-zinc-300 dark:border-zinc-800"
+                >
+                  {TABS.map(({ key, label, Icon }) => {
+                    const selected = activeTab === key;
+                    return (
+                      <button
+                        key={key}
+                        role="tab"
+                        aria-selected={selected}
+                        type="button"
+                        onClick={() => setActiveTab(key)}
+                        className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                          selected
+                            ? 'bg-white dark:bg-zinc-950 text-zinc-950 dark:text-white shadow-sm'
+                            : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
+                        }`}
+                      >
+                        <Icon className="h-3.5 w-3.5" />
+                        {label}
+                      </button>
+                    );
+                  })}
+                </nav>
+
+                <button
+                  type="button"
+                  onClick={handleShare}
+                  aria-label="Share group settlement summary"
+                  title={shareToast ? 'Copied!' : 'Copy settlement summary'}
+                  className="inline-flex items-center gap-1.5 rounded-md bg-emerald-600 p-2 text-white hover:bg-emerald-500 transition-colors"
+                >
+                  <Share2 className="h-4 w-4" />
+                  {shareToast && <span className="text-xs font-medium pr-1">Copied</span>}
+                </button>
+              </div>
+            </div>
+
             {activeTab === 'expenses' && (
               <ExpensesTab
                 group={group}
                 expenses={expenses}
                 categories={categories}
-                activeUserId=""
+                activeUserId={activeUserId}
                 searchQuery={searchQuery}
                 onSearchChange={setSearchQuery}
-                onCreateExpense={async (p) => { await api.addExpense(group.id, p); await refreshActive(); }}
-                onUpdateExpense={async (id, p) => { await api.updateExpense(group.id, id, p); await refreshActive(); }}
-                onDeleteExpense={async (id) => { await api.deleteExpense(group.id, id); await refreshActive(); }}
+                onCreateExpense={async (payload: {
+                  title: string;
+                  expense_date: string;
+                  amount_minor: number;
+                  category: string;
+                  paid_by_id: string;
+                  split_mode: SplitMode;
+                  is_reimbursement: boolean;
+                  notes: string;
+                  splits: Array<{ participant_id: string; weight: number }>;
+                }) => {
+                  await api.addExpense(group.id, payload);
+                  await refreshActive();
+                }}
+                onUpdateExpense={async (expenseId, payload) => {
+                  await api.updateExpense(group.id, expenseId, payload);
+                  await refreshActive();
+                }}
+                onDeleteExpense={async (expenseId) => {
+                  await api.deleteExpense(group.id, expenseId);
+                  await refreshActive();
+                }}
               />
             )}
+
             {activeTab === 'balances' && (
               <BalancesTab
                 data={balances}
@@ -136,9 +258,52 @@ export default function App() {
                 }}
               />
             )}
+
+            {activeTab === 'information' && (
+              <InformationTab group={group} onEditClick={() => setActiveTab('settings')} />
+            )}
+
+            {activeTab === 'stats' && <StatsTab stats={stats} />}
+
+            {activeTab === 'activity' && <ActivityTab activity={activity} />}
+
+            {activeTab === 'settings' && (
+              <SettingsTab
+                group={group}
+                currencies={currencies}
+                activeUserId={activeUserId}
+                onActiveUserChange={(pid) => {
+                  localStorage.setItem(`equiledger_active_user_${group.id}`, pid);
+                  setActiveUserId(pid);
+                }}
+                onSaveGroup={async (payload) => {
+                  await api.updateGroup(group.id, payload);
+                  await refreshActive();
+                }}
+                onDeleteGroup={async () => {
+                  await api.deleteGroup(group.id);
+                  await bootstrap();
+                }}
+              />
+            )}
           </div>
         ) : null}
       </main>
+
+      {showGroupsModal && (
+        <GroupsModal
+          groups={groups}
+          activeGroupId={group?.id ?? ''}
+          currencies={currencies}
+          onSelectGroup={(id) => loadGroupData(id)}
+          onCreateGroup={async (payload) => {
+            const created = await api.createGroup(payload);
+            await refreshActive(created.id);
+            setActiveTab('expenses');
+          }}
+          onClose={() => setShowGroupsModal(false)}
+        />
+      )}
     </div>
   );
 }
