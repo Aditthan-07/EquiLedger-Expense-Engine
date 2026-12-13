@@ -116,8 +116,20 @@ export function BalancesTab({ data, onSettle }: BalancesTabProps) {
                       </a>
                     )}
                     <button
-
-                    <span className="text-xs text-zinc-400">Ready to settle</span>
+                      type="button"
+                      disabled={settlingKey === key}
+                      onClick={async () => {
+                        setSettlingKey(key);
+                        try {
+                          await onSettle(t.from_id, t.to_id, t.amount_minor);
+                        } finally {
+                          setSettlingKey(null);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" /> Mark settled
+                    </button>
                   </div>
                 </div>
               );
