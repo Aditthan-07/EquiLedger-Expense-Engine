@@ -397,3 +397,162 @@ class EquiLedgerStore:
 
         return next(e for e in self.list_expenses(group_id) if e["id"] == expense_id)
 
+    def update_expense(
+        self,
+        group_id: str,
+        expense_id: str,
+        title: str,
+        expense_date: str,
+        amount_minor: int,
+        category: str,
+        paid_by_id: str,
+        split_mode: SplitMode,
+        splits: List[dict],
+        is_reimbursement: bool = False,
+        notes: str = "",
+    ) -> dict:
+        clean_title = title.strip()
+        if not clean_title:
+            raise ValueError("Expense title cannot be empty")
+
+        with self._connect() as conn:
+            existing = conn.execute(
+                "SELECT id FROM expenses WHERE id = ? AND group_id = ?",
+                (expense_id, group_id),
+            ).fetchone()
+            if not existing:
+                raise LookupError(f"Expense '{expense_id}' not found in group '{group_id}'")
+
+            valid_pids = {
+                row["id"]
+                for row in conn.execute("SELECT id FROM participants WHERE group_id = ?", (group_id,)).fetchall()
+            }
+            if paid_by_id not in valid_pids:
+                raise ValueError("Payer is not a member of this group")
+
+            allocs = [(s["participant_id"], float(s.get("weight", 1.0))) for s in splits]
+            for pid, _ in allocs:
+                if pid not in valid_pids:
+                    raise ValueError(f"Split participant '{pid}' is not a member of this group")
+
+            computed: Dict[str, int] = compute_splits(
+                total_minor=amount_minor,
+                split_mode=split_mode,
+                allocations=allocs,
+            )
+
+            conn.execute(
+                """
+                UPDATE expenses
+                SET title = ?, expense_date = ?, amount_minor = ?, category = ?, paid_by_id = ?,
+                    split_mode = ?, is_reimbursement = ?, notes = ?
+                WHERE id = ? AND group_id = ?
+                """,
+                (
+                    clean_title,
+                    expense_date,
+                    int(amount_minor),
+                    category.strip() or "General",
+                    paid_by_id,
+                    split_mode.value,
+                    1 if is_reimbursement else 0,
+                    notes.strip(),
+                    expense_id,
+                    group_id,
+                ),
+            )
+            conn.execute("DELETE FROM expense_splits WHERE expense_id = ?", (expense_id,))
+
+            weight_by_pid = dict(allocs)
+            for pid, share_minor in computed.items():
+                conn.execute(
+                    "INSERT INTO expense_splits (expense_id, participant_id, amount_minor, weight) VALUES (?, ?, ?, ?)",
+                    (expense_id, pid, int(share_minor), float(weight_by_pid[pid])),
+                )
+
+            self._log(conn, group_id, "EXPENSE_UPDATED", f"Updated '{clean_title}' ({split_mode.value})")
+
+        return next(e for e in self.list_expenses(group_id) if e["id"] == expense_id)
+
+    def delete_expense(self, group_id: str, expense_id: str) -> bool:
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT title FROM expenses WHERE id = ? AND group_id = ?",
+                (expense_id, group_id),
+            ).fetchone()
+            if not row:
+                return False
+            conn.execute("DELETE FROM expenses WHERE id = ? AND group_id = ?", (expense_id, group_id))
+            self._log(conn, group_id, "EXPENSE_DELETED", f"Removed '{row['title']}'")
+            return True
+
+    def list_activity(self, group_id: str, limit: int = 50) -> List[dict]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT id, group_id, action, summary, created_at FROM activity_logs WHERE group_id = ? ORDER BY id DESC LIMIT ?",
+                (group_id, int(limit)),
+            ).fetchall()
+            return [dict(r) for r in rows]
+
+    def seed_demo_group(self) -> Optional[dict]:
+        """Seed an initial 'Goa planning' demo group when the database is empty."""
+        if self.list_groups():
+            return None
+
+        grp = self.create_group(
+            name="Goa planning",
+            currency="INR",
+            information="Beach villa stay, scooter rentals, and coastal dining split cleanly in integer paisa.",
+            participants=[
+                {"name": "Aditthan", "upi_id": "aditthan@okicici"},
+                {"name": "Karthik", "upi_id": "karthik@okhdfcbank"},
+                {"name": "Priya", "upi_id": "priya@okaxis"},
+                {"name": "Rohan", "upi_id": ""},
+            ],
+        )
+        by_name = {p["name"]: p["id"] for p in grp["participants"]}
+        gid = grp["id"]
+
+        self.add_expense(
+            group_id=gid,
+            title="Calangute Beach Villa (2 Nights)",
+            expense_date="2026-12-12",
+            amount_minor=1200000,
+            category="Accommodation",
+            paid_by_id=by_name["Aditthan"],
+            split_mode=SplitMode.EVENLY,
+            splits=[{"participant_id": pid, "weight": 1} for pid in by_name.values()],
+            notes="Split equally across all 4 friends",
+        )
+        self.add_expense(
+            group_id=gid,
+            title="Scooter Rentals & Fuel",
+            expense_date="2026-12-13",
+            amount_minor=340000,
+            category="Transport",
+            paid_by_id=by_name["Karthik"],
+            split_mode=SplitMode.BY_SHARES,
+            splits=[
+                {"participant_id": by_name["Aditthan"], "weight": 1},
+                {"participant_id": by_name["Karthik"], "weight": 2},
+                {"participant_id": by_name["Priya"], "weight": 1},
+                {"participant_id": by_name["Rohan"], "weight": 1},
+            ],
+            notes="Karthik rode extra day",
+        )
+        self.add_expense(
+            group_id=gid,
+            title="Thalassa Sunset Dinner",
+            expense_date="2026-12-13",
+            amount_minor=485000,
+            category="Food & Drinks",
+            paid_by_id=by_name["Priya"],
+            split_mode=SplitMode.BY_PERCENTAGE,
+            splits=[
+                {"participant_id": by_name["Aditthan"], "weight": 25},
+                {"participant_id": by_name["Karthik"], "weight": 25},
+                {"participant_id": by_name["Priya"], "weight": 30},
+                {"participant_id": by_name["Rohan"], "weight": 20},
+            ],
+        )
+        return grp
