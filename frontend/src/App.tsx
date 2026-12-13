@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Moon, Receipt, Scale, Scissors, Sun } from 'lucide-react';
+import { Moon, Receipt, Scale, Scissors, Share2, Sun } from 'lucide-react';
 import { api } from './api';
 import { BalancesTab } from './components/BalancesTab';
 import { ExpensesTab } from './components/ExpensesTab';
@@ -15,6 +15,7 @@ export default function App() {
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [balances, setBalances] = useState<BalancesResponse | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [shareToast, setShareToast] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [ready, setReady] = useState(false);
 
@@ -58,6 +59,17 @@ export default function App() {
     api.listExpenses(group.id, searchQuery).then((res) => setExpenses(res.expenses));
   }, [group?.id, searchQuery]);
 
+  const handleShare = async () => {
+    if (!balances) return;
+    try {
+      await navigator.clipboard?.writeText(balances.whatsapp_summary);
+    } catch {
+      // ignore clipboard restrictions
+    }
+    setShareToast(true);
+    setTimeout(() => setShareToast(false), 2000);
+  };
+
   const refreshActive = async () => {
     if (!group) return;
     await loadGroupData(group.id, searchQuery);
@@ -98,6 +110,10 @@ export default function App() {
                 <Scale className="h-3.5 w-3.5" /> Balances
               </button>
             </nav>
+            <button type="button" onClick={handleShare} aria-label="Share group settlement summary" className="ml-2 inline-flex items-center gap-1.5 rounded-md bg-emerald-600 p-2 text-white">
+              <Share2 className="h-4 w-4" />
+              {shareToast && <span className="text-xs font-medium pr-1">Copied</span>}
+            </button>
             {activeTab === 'expenses' && (
               <ExpensesTab
                 group={group}
