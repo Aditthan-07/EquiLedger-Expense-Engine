@@ -57,3 +57,41 @@ def format_minor_units(minor: int, currency_code: str = "INR") -> str:
     rem = abs_val % divisor
     return f"{sign}{spec.symbol}{major:,}.{rem:0{spec.minor_units}d}"
 
+
+def _distribute_remainder(base_shares: List[int], target_total: int, participant_ids: List[str]) -> Dict[str, int]:
+    """Allocate +/-1 minor unit deterministically so sum(shares) == target_total."""
+    remainder = target_total - sum(base_shares)
+    result = list(base_shares)
+    if remainder != 0 and len(result) > 0:
+        step = 1 if remainder > 0 else -1
+        for i in range(abs(remainder)):
+            result[i % len(result)] += step
+    return dict(zip(participant_ids, result))
+
+
+def compute_splits(
+    total_minor: int,
+    split_mode: SplitMode,
+    allocations: Iterable[Tuple[str, float]],
+) -> Dict[str, int]:
+    """
+    Compute exact integer minor-unit split amounts across participants.
+
+    Every returned split preserves sum(splits.values()) == total_minor.
+    """
+    if total_minor <= 0:
+        raise ValueError("Expense amount must be strictly greater than zero")
+
+    items = [(str(pid), float(weight)) for pid, weight in allocations]
+    if not items:
+        raise ValueError("At least one participant must be included in split allocations")
+
+    pids = [pid for pid, _ in items]
+    if len(set(pids)) != len(pids):
+        raise ValueError("Duplicate participant IDs in split allocations")
+
+    if split_mode == SplitMode.EVENLY:
+        count = len(pids)
+        base = total_minor // count
+        return _distribute_remainder([base] * count, total_minor, pids)
+
