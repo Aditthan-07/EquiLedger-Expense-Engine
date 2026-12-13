@@ -110,3 +110,29 @@ def build_upi_deep_link(
         f"&am={major_str}&cu=INR&tn={quote(note.strip())}"
     )
 
+
+def build_whatsapp_summary(
+    group_name: str,
+    currency_code: str,
+    participants_by_id: Dict[str, str],
+    transfers: List[SettlementTransfer],
+    total_spend_minor: int,
+) -> str:
+    """Generate a clean, copy-ready WhatsApp group settlement summary."""
+    get_currency(currency_code)
+    total_str = format_minor_units(total_spend_minor, currency_code)
+    lines = [
+        f"💸 *{group_name} — EquiLedger Settlement*",
+        f"Total Group Spend: {total_str}",
+        "",
+    ]
+    if not transfers:
+        lines.append("✅ All balances are settled! Zero transfers needed.")
+    else:
+        lines.append("*Suggested Transfers:*")
+        for idx, t in enumerate(transfers, start=1):
+            src = participants_by_id.get(t.from_id, t.from_id)
+            dst = participants_by_id.get(t.to_id, t.to_id)
+            amt = format_minor_units(t.amount_minor, currency_code)
+            lines.append(f"{idx}. {src} → {dst}: *{amt}*")
+    return "\n".join(lines)
