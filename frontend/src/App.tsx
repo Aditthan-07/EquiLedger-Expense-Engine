@@ -56,6 +56,8 @@ export default function App({ skipSplash = false }: { skipSplash?: boolean }) {
   const [stats, setStats] = useState<StatsResponse | null>(null);
   const [activity, setActivity] = useState<ActivityEntry[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('');
+  const [payerFilter, setPayerFilter] = useState('');
   const [showGroupsModal, setShowGroupsModal] = useState(false);
   const [shareToast, setShareToast] = useState(false);
   const [activeUserId, setActiveUserId] = useState<string>('');
@@ -66,10 +68,10 @@ export default function App({ skipSplash = false }: { skipSplash?: boolean }) {
     document.documentElement.classList.toggle('dark', darkMode);
   }, [darkMode]);
 
-  const loadGroupData = useCallback(async (groupId: string, q = '') => {
+  const loadGroupData = useCallback(async (groupId: string, q = '', category = '', paidById = '') => {
     const [grpRes, expRes, balRes, statsRes, actRes] = await Promise.all([
       api.getGroup(groupId),
-      api.listExpenses(groupId, q),
+      api.listExpenses(groupId, q, category, paidById),
       api.getBalances(groupId),
       api.getStats(groupId),
       api.getActivity(groupId),
@@ -106,15 +108,15 @@ export default function App({ skipSplash = false }: { skipSplash?: boolean }) {
 
   useEffect(() => {
     if (!group) return;
-    api.listExpenses(group.id, searchQuery).then((res) => setExpenses(res.expenses));
-  }, [group?.id, searchQuery]);
+    api.listExpenses(group.id, searchQuery, categoryFilter, payerFilter).then((res) => setExpenses(res.expenses));
+  }, [group?.id, searchQuery, categoryFilter, payerFilter]);
 
   const refreshActive = async (targetId?: string) => {
     const id = targetId ?? group?.id;
     if (!id) return;
     const listRes = await api.listGroups();
     setGroups(listRes.groups);
-    await loadGroupData(id, searchQuery);
+    await loadGroupData(id, searchQuery, categoryFilter, payerFilter);
   };
 
   const handleShare = async () => {
@@ -238,6 +240,10 @@ export default function App({ skipSplash = false }: { skipSplash?: boolean }) {
                 activeUserId={activeUserId}
                 searchQuery={searchQuery}
                 onSearchChange={setSearchQuery}
+                categoryFilter={categoryFilter}
+                onCategoryFilterChange={setCategoryFilter}
+                payerFilter={payerFilter}
+                onPayerFilterChange={setPayerFilter}
                 onCreateExpense={async (payload: {
                   title: string;
                   expense_date: string;

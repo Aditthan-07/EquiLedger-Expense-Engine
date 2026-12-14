@@ -22,6 +22,10 @@ interface ExpensesTabProps {
   activeUserId: string;
   searchQuery: string;
   onSearchChange: (q: string) => void;
+  categoryFilter: string;
+  onCategoryFilterChange: (cat: string) => void;
+  payerFilter: string;
+  onPayerFilterChange: (pid: string) => void;
   onCreateExpense: (payload: ExpensePayload) => Promise<void>;
   onUpdateExpense: (expenseId: string, payload: ExpensePayload) => Promise<void>;
   onDeleteExpense: (expenseId: string) => Promise<void>;
@@ -41,6 +45,10 @@ export function ExpensesTab({
   activeUserId,
   searchQuery,
   onSearchChange,
+  categoryFilter,
+  onCategoryFilterChange,
+  payerFilter,
+  onPayerFilterChange,
   onCreateExpense,
   onUpdateExpense,
   onDeleteExpense,
@@ -300,16 +308,57 @@ export function ExpensesTab({
           </div>
         </div>
 
-        <div className="relative mt-4">
-          <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-zinc-400" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Search for an expense…"
-            aria-label="Search expenses"
-            className="w-full rounded-md border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 pl-9 pr-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
-          />
+        <div className="mt-4 flex flex-col sm:flex-row gap-2">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-zinc-400" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => onSearchChange(e.target.value)}
+              placeholder="Search for an expense…"
+              aria-label="Search expenses"
+              className="w-full rounded-md border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 pl-9 pr-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+            />
+          </div>
+          <select
+            aria-label="Filter by category"
+            value={categoryFilter}
+            onChange={(e) => onCategoryFilterChange(e.target.value)}
+            className="rounded-md border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 px-2.5 py-2 text-xs focus:border-emerald-500 focus:outline-none"
+          >
+            <option value="">All categories</option>
+            {categories.map((cat) => (
+              <option key={cat} value={cat}>
+                {cat}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Filter by payer"
+            value={payerFilter}
+            onChange={(e) => onPayerFilterChange(e.target.value)}
+            className="rounded-md border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 px-2.5 py-2 text-xs focus:border-emerald-500 focus:outline-none"
+          >
+            <option value="">All payers</option>
+            {group.participants.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+          {(searchQuery || categoryFilter || payerFilter) && (
+            <button
+              type="button"
+              onClick={() => {
+                onSearchChange('');
+                onCategoryFilterChange('');
+                onPayerFilterChange('');
+              }}
+              className="rounded-md border border-zinc-300 dark:border-zinc-700 px-2.5 py-2 text-xs text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+            >
+              Reset
+            </button>
+          )}
         </div>
       </div>
 

@@ -124,9 +124,21 @@ def create_app(
         return {"deleted": True, "id": group_id}
 
     @app.get("/api/groups/{group_id}/expenses")
-    def list_expenses(group_id: str, q: str = Query(default="", max_length=100)):
+    def list_expenses(
+        group_id: str,
+        q: str = Query(default="", max_length=100),
+        category: str = Query(default="", max_length=40),
+        paid_by_id: str = Query(default="", max_length=40),
+    ):
         _require_group(group_id)
-        return {"expenses": store.list_expenses(group_id, query=q)}
+        return {
+            "expenses": store.list_expenses(
+                group_id,
+                query=q,
+                category=category,
+                paid_by_id=paid_by_id,
+            )
+        }
 
     @app.post("/api/groups/{group_id}/expenses", status_code=201)
     def add_expense(group_id: str, payload: ExpenseCreate):

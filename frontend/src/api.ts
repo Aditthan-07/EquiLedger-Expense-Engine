@@ -48,8 +48,14 @@ export const api = {
     }
   ) => request<GroupDetail>(`/api/groups/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
   deleteGroup: (id: string) => request<{ deleted: boolean }>(`/api/groups/${id}`, { method: 'DELETE' }),
-  listExpenses: (groupId: string, q = '') =>
-    request<{ expenses: Expense[] }>(`/api/groups/${groupId}/expenses?q=${encodeURIComponent(q)}`),
+  listExpenses: (groupId: string, q = '', category = '', paidById = '') => {
+    const params = new URLSearchParams();
+    if (q) params.set('q', q);
+    if (category) params.set('category', category);
+    if (paidById) params.set('paid_by_id', paidById);
+    const qs = params.toString();
+    return request<{ expenses: Expense[] }>(`/api/groups/${groupId}/expenses${qs ? `?${qs}` : ''}`);
+  },
   addExpense: (
     groupId: string,
     payload: {
