@@ -5,6 +5,7 @@ import type {
   Expense,
   GroupDetail,
   GroupSummary,
+  RecurrenceKind,
   SplitMode,
   StatsResponse,
 } from './types';
@@ -68,6 +69,7 @@ export const api = {
       paid_by_id: string;
       split_mode: SplitMode;
       is_reimbursement: boolean;
+      recurrence?: RecurrenceKind;
       notes: string;
       splits: Array<{ participant_id: string; weight: number }>;
     }
@@ -83,6 +85,7 @@ export const api = {
       paid_by_id: string;
       split_mode: SplitMode;
       is_reimbursement: boolean;
+      recurrence?: RecurrenceKind;
       notes: string;
       splits: Array<{ participant_id: string; weight: number }>;
     }
