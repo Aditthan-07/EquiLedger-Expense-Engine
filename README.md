@@ -58,3 +58,85 @@
 - **Four Deterministic Split Modes:** Supports **Evenly**, **By Shares**, **By Percentage**, and **By Exact Amount**, paired with client-side live split previews and full inline editing.
 - **Min-Cash-Flow Simplification & India-Ready Settle:** Compresses cyclic/pairwise debts into minimum transfers, generates NPCI `upi://pay` deep links, formats copy-ready WhatsApp summaries, and logs explicit reimbursements.
 - **Full Auditability & Exportability:** Six-tab workspace (`Expenses | Balances | Information | Stats | Activity | Settings`), keyword search, immutable activity logging, `CSV` / `JSON` exports, `In use` participant deletion guards, and two-step group deletion.
+
+---
+
+## 🏗️ Architecture & Engineering Invariants
+
+```text
+┌─────────────────────────────────────┐        ┌──────────────────────────────────────────┐
+│  React 18 + TypeScript + Tailwind   │  REST  │         FastAPI + Pydantic v2            │
+│  • SplashScreen & Blank Onboarding  │ ─────► │  • Strict minor-unit & weight schemas    │
+│  • Live Split Preview & Inline Edit │ ◄───── │  • Transactional writes & audit log      │
+│  • Balances, Stats, Activity, Setup │  JSON  │  • Serves built Vite SPA static bundle   │
+└─────────────────────────────────────┘        └────────────────────┬─────────────────────┘
+                                                                    │
+                              ┌─────────────────────────────────────┴─────────────────────────────────────┐
+                              ▼                                                                           ▼
+               ┌───────────────────────────────┐                                         ┌────────────────────────────────┐
+               │   Core Solvers (Python 3.11)  │                                         │    SQLite Store (PRAGMA FK)    │
+               │ • money.py (Hamilton splits)  │                                         │ • groups & participants        │
+               │ • settlement.py (Min-flow)    │                                         │ • expenses & expense_splits    │
+               │ • analytics.py (KPI rollups)  │                                         │ • activity_logs (audit trail)  │
+               └───────────────────────────────┘                                         └────────────────────────────────┘
+```
+
+### Ledger Correctness Guarantees
+- **Exact Sum Preservation:** Every allocation guarantees $\sum \text{split}_i = \text{amount\_minor}$ down to the smallest currency unit — zero floating-point drift.
+- **Zero-Sum Net Balances:** Across every group, $\sum_{p} \text{net\_minor}_p = 0$ holds before and after simplification or reimbursement recording.
+- **Reimbursement Isolation:** Settlement transfers clear member balances cleanly while remaining excluded from `Total group spendings` and category analytics.
+- **Referential Integrity:** Participants linked to existing expenses or splits carry an `In use` lock (`ON DELETE RESTRICT`) while group deletion cascades atomically.
+
+---
+
+## 🔌 API & CLI Reference
+
+### REST API Endpoints (`17` Routes)
+
+| Domain | Method & Endpoint | Purpose |
+| :--- | :--- | :--- |
+| **System** | `GET /api/health`, `GET /api/meta` | Health probe plus supported currencies, categories & split modes |
+| **Groups** | `GET/POST /api/groups`, `GET/PUT/DELETE /api/groups/{group_id}` | Create, update settings/participants, inspect locks, or delete groups |
+| **Expenses** | `GET/POST /api/groups/{group_id}/expenses` | Search (`?q=`) and record expenses with validated split payloads |
+| **Expense Edit** | `PUT/DELETE /api/groups/{group_id}/expenses/{expense_id}` | Update expense amounts/splits transactionally or remove entries |
+| **Settlement** | `GET /api/groups/{group_id}/balances`, `POST /api/groups/{group_id}/settle` | Net balances, simplified transfers, UPI links, WhatsApp summary & settle |
+| **Insights** | `GET /api/groups/{group_id}/stats`, `GET /api/groups/{group_id}/activity` | Participant/category spend metrics and chronological audit feed |
+| **Exports** | `GET /api/groups/{group_id}/export/csv`, `.../export/json` | Download spreadsheet CSV or structured JSON group snapshots |
+
+### Terminal CLI (`backend.cli`)
+
+| Command | Description |
+| :--- | :--- |
+| `python -m backend.cli list-groups` | List stored groups, currency codes, member counts, and expense counts |
+| `python -m backend.cli balances <group_id>` | Print net member balances and simplified debt-settlement plan |
+| `python -m backend.cli stats <group_id>` | Output formatted JSON spending totals, participant ratios, and categories |
+
+---
+
+## 📂 Project Structure
+
+```text
+EquiLedger/
+├── backend/
+│   ├── app/
+│   │   ├── money.py          # Currency registry & integer minor-unit split engine
+│   │   ├── settlement.py     # Net balances, min-cash-flow simplifier, UPI & WhatsApp
+│   │   ├── analytics.py      # Participant, category & daily spend aggregations
+│   │   ├── db.py             # SQLite repository, FK guards & audit logging
+│   │   ├── schemas.py        # Pydantic v2 API validation models
+│   │   └── main.py           # FastAPI routes & production SPA static mounting
+│   ├── tests/                # Pytest unit, integration & CLI suite (10 specs)
+│   └── cli.py                # Terminal ledger & settlement inspector
+├── frontend/
+│   └── src/
+│       ├── components/       # Splash, Onboarding, Expenses, Balances, Stats, Settings
+│       ├── utils/            # Minor-unit formatters & Vitest unit specs
+│       ├── api.ts & types.ts # Typed REST client & contract definitions
+│       └── App.tsx           # Root state orchestrator & theme switcher
+├── docs/
+│   ├── demo-preview.gif      # Auto-playing animated product walkthrough
+│   └── demo-preview.mp4      # High-definition MP4 recording (1280x760)
+├── .github/workflows/ci.yml  # Automated backend + frontend verification workflow
+├── requirements.txt
+└── LICENSE
+```
