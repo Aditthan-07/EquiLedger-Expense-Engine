@@ -158,11 +158,55 @@ def test_clean_default_startup_and_edit_expense(tmp_path: Path):
         },
     )
     assert updated.status_code == 200
-    assert len(client.get(f"/api/groups/{gid}/expenses?category=Transport&paid_by_id={alice_id}").json()["expenses"]) == 1
-    assert client.get(f"/api/groups/{gid}/expenses?category=Food%20%26%20Drinks").json()["expenses"] == []
-    assert client.get(f"/api/groups/{gid}/expenses?paid_by_id={bob_id}").json()["expenses"] == []
     assert updated.json()["title"] == "Ferry Ticket Updated"
     assert updated.json()["splits"][1]["amount_minor"] == 60000
 
     grp_after = client.get(f"/api/groups/{gid}").json()
     assert set(grp_after["referenced_participant_ids"]) == {alice_id, bob_id}
+    assert len(client.get(f"/api/groups/{gid}/expenses?category=Transport&paid_by_id={alice_id}").json()["expenses"]) == 1
+    assert client.get(f"/api/groups/{gid}/expenses?category=Food%20%26%20Drinks").json()["expenses"] == []
+    assert client.get(f"/api/groups/{gid}/expenses?paid_by_id={bob_id}").json()["expenses"] == []
+
+
+def test_json_snapshot_export_delete_and_restore_roundtrip(tmp_path: Path):
+    client = TestClient(create_app(db_path=tmp_path / "backup_restore.db"))
+    grp = client.post(
+        "/api/groups",
+        json={
+            "name": "Munnar Backup Test",
+            "currency": "INR",
+            "information": "Tea estate stay",
+            "participants": [{"name": "Asha", "upi_id": "asha@okicici"}, {"name": "Vikram", "upi_id": ""}],
+        },
+    ).json()
+    gid = grp["id"]
+    p1, p2 = grp["participants"][0]["id"], grp["participants"][1]["id"]
+
+    exp = client.post(
+        f"/api/groups/{gid}/expenses",
+        json={
+            "title": "Jeep Safari",
+            "expense_date": "2026-12-15",
+            "amount_minor": 240000,
+            "category": "Activities",
+            "paid_by_id": p1,
+            "split_mode": "EVENLY",
+            "splits": [{"participant_id": p1, "weight": 1}, {"participant_id": p2, "weight": 1}],
+        },
+    )
+    assert exp.status_code == 201
+
+    snapshot = client.get(f"/api/groups/{gid}/export/json").json()
+    assert client.delete(f"/api/groups/{gid}").status_code == 200
+    assert client.get("/api/groups").json()["groups"] == []
+
+    restored = client.post("/api/groups/import", json=snapshot)
+    assert restored.status_code == 201
+    new_gid = restored.json()["id"]
+    assert new_gid != gid
+    assert restored.json()["name"] == "Munnar Backup Test"
+    bal = client.get(f"/api/groups/{new_gid}/balances").json()
+    assert bal["simplified_count"] == 1
+    assert bal["reimbursements"][0]["amount_minor"] == 120000
+    act = client.get(f"/api/groups/{new_gid}/activity").json()["activity"]
+    assert act[0]["action"] == "GROUP_IMPORTED"
