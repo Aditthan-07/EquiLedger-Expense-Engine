@@ -151,6 +151,7 @@ describe('EquiLedger UI workspace', () => {
 
     expect(await screen.findByRole('heading', { name: 'Weekend Trip' })).toBeInTheDocument();
     expect(screen.getByText('Beach Villa')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Duplicate Beach Villa' })).toBeInTheDocument();
     expect(screen.getByLabelText('Filter by category')).toBeInTheDocument();
     expect(screen.getByLabelText('Filter by payer')).toBeInTheDocument();
 
