@@ -20,6 +20,7 @@ from backend.app.schemas import (
     ExpenseCreate,
     ExpenseUpdate,
     GroupCreate,
+    GroupImportRequest,
     GroupUpdate,
     SettleTransferRequest,
 )
@@ -93,6 +94,16 @@ def create_app(
                 participants=[p.model_dump() for p in payload.participants],
             )
             return grp
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @app.post("/api/groups/import", status_code=201)
+    def import_group(payload: GroupImportRequest):
+        try:
+            return store.import_group_snapshot(
+                group_meta=payload.group.model_dump(),
+                expenses=[e.model_dump() for e in payload.expenses],
+            )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 

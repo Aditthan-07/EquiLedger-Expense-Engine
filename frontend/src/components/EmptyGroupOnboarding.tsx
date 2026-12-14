@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { ArrowRight, Plus, Scissors, Trash2 } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { ArrowRight, Plus, Scissors, Trash2, Upload } from 'lucide-react';
 import type { CurrencyOption } from '../types';
 
 interface EmptyGroupOnboardingProps {
@@ -10,9 +10,11 @@ interface EmptyGroupOnboardingProps {
     information: string;
     participants: Array<{ name: string; upi_id: string }>;
   }) => Promise<void>;
+  onImportSnapshot?: (snapshot: unknown) => Promise<void>;
 }
 
-export function EmptyGroupOnboarding({ currencies, onCreateGroup }: EmptyGroupOnboardingProps) {
+export function EmptyGroupOnboarding({ currencies, onCreateGroup, onImportSnapshot }: EmptyGroupOnboardingProps) {
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [name, setName] = useState('');
   const [currency, setCurrency] = useState('INR');
   const [information, setInformation] = useState('');
@@ -64,6 +66,35 @@ export function EmptyGroupOnboarding({ currencies, onCreateGroup }: EmptyGroupOn
         <p className="text-sm text-zinc-500 dark:text-zinc-400">
           Set up a custom trip, hostel flat, or shared ledger from scratch.
         </p>
+        {onImportSnapshot && (
+          <div className="pt-1">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="application/json,.json"
+              className="hidden"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (!file) return;
+                setError('');
+                try {
+                  const parsed = JSON.parse(await file.text());
+                  await onImportSnapshot(parsed);
+                } catch (err) {
+                  setError(err instanceof Error ? err.message : 'Invalid JSON backup snapshot.');
+                }
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 rounded-md border border-zinc-300 dark:border-zinc-700 px-3 py-1.5 text-xs font-medium text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-900"
+            >
+              <Upload className="h-3.5 w-3.5" /> Restore JSON backup
+            </button>
+          </div>
+        )}
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">

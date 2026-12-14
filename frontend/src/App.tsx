@@ -186,6 +186,11 @@ export default function App({ skipSplash = false }: { skipSplash?: boolean }) {
               await refreshActive(created.id);
               setActiveTab('expenses');
             }}
+            onImportSnapshot={async (snapshot) => {
+              const restored = await api.importGroupSnapshot(snapshot);
+              await refreshActive(restored.id);
+              setActiveTab('expenses');
+            }}
           />
         ) : group ? (
           <div className="animate-workspace-in space-y-5">
@@ -319,6 +324,11 @@ export default function App({ skipSplash = false }: { skipSplash?: boolean }) {
           onCreateGroup={async (payload) => {
             const created = await api.createGroup(payload);
             await refreshActive(created.id);
+            setActiveTab('expenses');
+          }}
+          onImportSnapshot={async (snapshot) => {
+            const restored = await api.importGroupSnapshot(snapshot);
+            await refreshActive(restored.id);
             setActiveTab('expenses');
           }}
           onClose={() => setShowGroupsModal(false)}

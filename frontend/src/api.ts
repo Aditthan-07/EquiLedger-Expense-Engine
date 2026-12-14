@@ -38,6 +38,8 @@ export const api = {
     information: string;
     participants: Array<{ name: string; upi_id: string }>;
   }) => request<GroupDetail>('/api/groups', { method: 'POST', body: JSON.stringify(payload) }),
+  importGroupSnapshot: (snapshot: unknown) =>
+    request<GroupDetail>('/api/groups/import', { method: 'POST', body: JSON.stringify(snapshot) }),
   updateGroup: (
     id: string,
     payload: {

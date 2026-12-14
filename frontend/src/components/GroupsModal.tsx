@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Plus, X } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { Plus, Upload, X } from 'lucide-react';
 import type { CurrencyOption, GroupSummary } from '../types';
 
 interface GroupsModalProps {
@@ -13,6 +13,7 @@ interface GroupsModalProps {
     information: string;
     participants: Array<{ name: string; upi_id: string }>;
   }) => Promise<void>;
+  onImportSnapshot?: (snapshot: unknown) => Promise<void>;
   onClose: () => void;
 }
 
@@ -22,8 +23,10 @@ export function GroupsModal({
   currencies,
   onSelectGroup,
   onCreateGroup,
+  onImportSnapshot,
   onClose,
 }: GroupsModalProps) {
+  const fileRef = useRef<HTMLInputElement | null>(null);
   const [name, setName] = useState('');
   const [currency, setCurrency] = useState('INR');
   const [membersRaw, setMembersRaw] = useState('');
@@ -122,12 +125,44 @@ export function GroupsModal({
             placeholder="Comma-separated participants"
             className="w-full rounded-md border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
           />
-          <button
-            type="submit"
-            className="inline-flex items-center gap-1.5 rounded-md bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500"
-          >
-            <Plus className="h-4 w-4" /> Create group
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="submit"
+              className="inline-flex items-center gap-1.5 rounded-md bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500"
+            >
+              <Plus className="h-4 w-4" /> Create group
+            </button>
+            {onImportSnapshot && (
+              <>
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept="application/json,.json"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = '';
+                    if (!file) return;
+                    setError('');
+                    try {
+                      const parsed = JSON.parse(await file.text());
+                      await onImportSnapshot(parsed);
+                      onClose();
+                    } catch (err) {
+                      setError(err instanceof Error ? err.message : 'Invalid JSON backup snapshot.');
+                    }
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => fileRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-zinc-300 dark:border-zinc-700 px-3 py-2 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                >
+                  <Upload className="h-3.5 w-3.5" /> Restore JSON
+                </button>
+              </>
+            )}
+          </div>
         </form>
       </div>
     </div>

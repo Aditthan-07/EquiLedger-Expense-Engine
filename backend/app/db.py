@@ -507,6 +507,91 @@ class EquiLedgerStore:
             ).fetchall()
             return [dict(r) for r in rows]
 
+    def import_group_snapshot(self, group_meta: dict, expenses: List[dict]) -> dict:
+        """Restore a group and all its historical expenses from an exported JSON snapshot."""
+        spec = get_currency(group_meta.get("currency", "INR"))
+        clean_name = str(group_meta.get("name") or "").strip()
+        if not clean_name:
+            raise ValueError("Imported group name cannot be empty")
+
+        raw_parts = [
+            p for p in group_meta.get("participants", []) if str(p.get("name") or "").strip()
+        ]
+        if not raw_parts:
+            raise ValueError("Imported snapshot must include at least one participant")
+
+        group_id = _new_id("grp_")
+        now = _utc_now_iso()
+        id_map: Dict[str, str] = {}
+
+        with self._connect() as conn:
+            conn.execute(
+                "INSERT INTO groups (id, name, currency, information, created_at) VALUES (?, ?, ?, ?, ?)",
+                (group_id, clean_name, spec.code, str(group_meta.get("information") or "").strip(), now),
+            )
+            for idx, part in enumerate(raw_parts):
+                new_pid = _new_id("usr_")
+                old_pid = str(part.get("id") or f"idx_{idx}")
+                id_map[old_pid] = new_pid
+                conn.execute(
+                    "INSERT INTO participants (id, group_id, name, upi_id, position) VALUES (?, ?, ?, ?, ?)",
+                    (new_pid, group_id, str(part["name"]).strip(), str(part.get("upi_id") or "").strip(), idx),
+                )
+
+            for exp in expenses:
+                old_payer = str(exp["paid_by_id"])
+                if old_payer not in id_map:
+                    raise ValueError(f"Imported expense payer '{old_payer}' not found in participants")
+                remapped_allocs = []
+                for s in exp.get("splits", []):
+                    old_sid = str(s["participant_id"])
+                    if old_sid not in id_map:
+                        raise ValueError(f"Imported split participant '{old_sid}' not found in participants")
+                    remapped_allocs.append((id_map[old_sid], float(s.get("weight", 1.0))))
+
+                mode = SplitMode(exp["split_mode"])
+                computed = compute_splits(
+                    total_minor=int(exp["amount_minor"]),
+                    split_mode=mode,
+                    allocations=remapped_allocs,
+                )
+                eid = _new_id("exp_")
+                conn.execute(
+                    """
+                    INSERT INTO expenses
+                    (id, group_id, title, expense_date, amount_minor, category, paid_by_id, split_mode, is_reimbursement, notes, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        eid,
+                        group_id,
+                        str(exp["title"]).strip(),
+                        str(exp["expense_date"]),
+                        int(exp["amount_minor"]),
+                        str(exp.get("category") or "General").strip() or "General",
+                        id_map[old_payer],
+                        mode.value,
+                        1 if exp.get("is_reimbursement") else 0,
+                        str(exp.get("notes") or "").strip(),
+                        now,
+                    ),
+                )
+                weight_by_pid = dict(remapped_allocs)
+                for pid, share_minor in computed.items():
+                    conn.execute(
+                        "INSERT INTO expense_splits (expense_id, participant_id, amount_minor, weight) VALUES (?, ?, ?, ?)",
+                        (eid, pid, int(share_minor), float(weight_by_pid[pid])),
+                    )
+
+            self._log(
+                conn,
+                group_id,
+                "GROUP_IMPORTED",
+                f"Imported '{clean_name}' with {len(expenses)} expenses",
+            )
+
+        return self.get_group(group_id)
+
     def seed_demo_group(self) -> Optional[dict]:
         """Seed an initial 'Goa planning' demo group when the database is empty."""
         if self.list_groups():
