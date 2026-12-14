@@ -75,6 +75,7 @@ class EquiLedgerStore:
                     paid_by_id TEXT NOT NULL,
                     split_mode TEXT NOT NULL DEFAULT 'EVENLY',
                     is_reimbursement INTEGER NOT NULL DEFAULT 0,
+                    recurrence TEXT NOT NULL DEFAULT 'none',
                     notes TEXT NOT NULL DEFAULT '',
                     created_at TEXT NOT NULL,
                     FOREIGN KEY (group_id) REFERENCES groups(id) ON DELETE CASCADE,
@@ -101,6 +102,9 @@ class EquiLedgerStore:
                 );
                 """
             )
+            cols = {row[1] for row in conn.execute("PRAGMA table_info(expenses)").fetchall()}
+            if "recurrence" not in cols:
+                conn.execute("ALTER TABLE expenses ADD COLUMN recurrence TEXT NOT NULL DEFAULT 'none'")
 
     def _log(self, conn: sqlite3.Connection, group_id: str, action: str, summary: str) -> None:
         conn.execute(
@@ -347,6 +351,7 @@ class EquiLedgerStore:
         splits: List[dict],
         is_reimbursement: bool = False,
         notes: str = "",
+        recurrence: str = "none",
     ) -> dict:
         clean_title = title.strip()
         if not clean_title:
@@ -380,8 +385,8 @@ class EquiLedgerStore:
             conn.execute(
                 """
                 INSERT INTO expenses
-                (id, group_id, title, expense_date, amount_minor, category, paid_by_id, split_mode, is_reimbursement, notes, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                (id, group_id, title, expense_date, amount_minor, category, paid_by_id, split_mode, is_reimbursement, recurrence, notes, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     expense_id,
@@ -393,6 +398,7 @@ class EquiLedgerStore:
                     paid_by_id,
                     split_mode.value,
                     1 if is_reimbursement else 0,
+                    recurrence if recurrence in {"none", "weekly", "monthly"} else "none",
                     notes.strip(),
                     now,
                 ),
@@ -423,6 +429,7 @@ class EquiLedgerStore:
         splits: List[dict],
         is_reimbursement: bool = False,
         notes: str = "",
+        recurrence: str = "none",
     ) -> dict:
         clean_title = title.strip()
         if not clean_title:
@@ -458,7 +465,7 @@ class EquiLedgerStore:
                 """
                 UPDATE expenses
                 SET title = ?, expense_date = ?, amount_minor = ?, category = ?, paid_by_id = ?,
-                    split_mode = ?, is_reimbursement = ?, notes = ?
+                    split_mode = ?, is_reimbursement = ?, recurrence = ?, notes = ?
                 WHERE id = ? AND group_id = ?
                 """,
                 (
@@ -469,6 +476,7 @@ class EquiLedgerStore:
                     paid_by_id,
                     split_mode.value,
                     1 if is_reimbursement else 0,
+                    recurrence if recurrence in {"none", "weekly", "monthly"} else "none",
                     notes.strip(),
                     expense_id,
                     group_id,
@@ -559,8 +567,8 @@ class EquiLedgerStore:
                 conn.execute(
                     """
                     INSERT INTO expenses
-                    (id, group_id, title, expense_date, amount_minor, category, paid_by_id, split_mode, is_reimbursement, notes, created_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    (id, group_id, title, expense_date, amount_minor, category, paid_by_id, split_mode, is_reimbursement, recurrence, notes, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         eid,
@@ -572,6 +580,7 @@ class EquiLedgerStore:
                         id_map[old_payer],
                         mode.value,
                         1 if exp.get("is_reimbursement") else 0,
+                        str(exp.get("recurrence") or "none") if str(exp.get("recurrence") or "none") in {"none", "weekly", "monthly"} else "none",
                         str(exp.get("notes") or "").strip(),
                         now,
                     ),

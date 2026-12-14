@@ -165,6 +165,7 @@ def create_app(
                 splits=[s.model_dump() for s in payload.splits],
                 is_reimbursement=payload.is_reimbursement,
                 notes=payload.notes,
+                recurrence=payload.recurrence,
             )
         except LookupError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -186,6 +187,7 @@ def create_app(
                 splits=[s.model_dump() for s in payload.splits],
                 is_reimbursement=payload.is_reimbursement,
                 notes=payload.notes,
+                recurrence=payload.recurrence,
             )
         except LookupError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
