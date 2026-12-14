@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { ArrowRight, CheckCircle2, Copy, Smartphone } from 'lucide-react';
-import type { BalancesResponse } from '../types';
+import { ArrowRight, CheckCircle2, Copy, QrCode, Smartphone } from 'lucide-react';
+import type { BalancesResponse, ReimbursementRow } from '../types';
+import { UpiQrModal } from './UpiQrModal';
 
 interface BalancesTabProps {
   data: BalancesResponse | null;
@@ -10,6 +11,7 @@ interface BalancesTabProps {
 export function BalancesTab({ data, onSettle }: BalancesTabProps) {
   const [copied, setCopied] = useState(false);
   const [settlingKey, setSettlingKey] = useState<string | null>(null);
+  const [qrTransfer, setQrTransfer] = useState<ReimbursementRow | null>(null);
 
   if (!data) {
     return (
@@ -108,12 +110,22 @@ export function BalancesTab({ data, onSettle }: BalancesTabProps) {
 
                   <div className="flex items-center gap-2">
                     {t.upi_link && (
-                      <a
-                        href={t.upi_link}
-                        className="inline-flex items-center gap-1 rounded border border-zinc-300 dark:border-zinc-700 px-2.5 py-1.5 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                      >
-                        <Smartphone className="h-3.5 w-3.5" /> UPI Pay
-                      </a>
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setQrTransfer(t)}
+                          aria-label={`Show QR for ${t.to_name}`}
+                          className="inline-flex items-center gap-1 rounded border border-zinc-300 dark:border-zinc-700 px-2.5 py-1.5 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                        >
+                          <QrCode className="h-3.5 w-3.5" /> QR
+                        </button>
+                        <a
+                          href={t.upi_link}
+                          className="inline-flex items-center gap-1 rounded border border-zinc-300 dark:border-zinc-700 px-2.5 py-1.5 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                        >
+                          <Smartphone className="h-3.5 w-3.5" /> UPI Pay
+                        </a>
+                      </>
                     )}
                     <button
                       type="button"
@@ -137,6 +149,8 @@ export function BalancesTab({ data, onSettle }: BalancesTabProps) {
           </div>
         )}
       </div>
+
+      {qrTransfer && <UpiQrModal transfer={qrTransfer} onClose={() => setQrTransfer(null)} />}
     </div>
   );
 }
