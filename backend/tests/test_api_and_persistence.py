@@ -158,6 +158,9 @@ def test_clean_default_startup_and_edit_expense(tmp_path: Path):
         },
     )
     assert updated.status_code == 200
+    assert len(client.get(f"/api/groups/{gid}/expenses?category=Transport&paid_by_id={alice_id}").json()["expenses"]) == 1
+    assert client.get(f"/api/groups/{gid}/expenses?category=Food%20%26%20Drinks").json()["expenses"] == []
+    assert client.get(f"/api/groups/{gid}/expenses?paid_by_id={bob_id}").json()["expenses"] == []
     assert updated.json()["title"] == "Ferry Ticket Updated"
     assert updated.json()["splits"][1]["amount_minor"] == 60000
 
