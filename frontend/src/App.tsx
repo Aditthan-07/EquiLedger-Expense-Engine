@@ -26,6 +26,7 @@ import type {
   Expense,
   GroupDetail,
   GroupSummary,
+  RecurrenceKind,
   SplitMode,
   StatsResponse,
 } from './types';
@@ -257,6 +258,7 @@ export default function App({ skipSplash = false }: { skipSplash?: boolean }) {
                   paid_by_id: string;
                   split_mode: SplitMode;
                   is_reimbursement: boolean;
+                  recurrence?: RecurrenceKind;
                   notes: string;
                   splits: Array<{ participant_id: string; weight: number }>;
                 }) => {

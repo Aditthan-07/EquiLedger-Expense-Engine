@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronDown, ChevronUp, Download, Pencil, Plus, Search, Trash2 } from 'lucide-react';
-import type { Expense, GroupDetail, SplitMode } from '../types';
+import { ChevronDown, ChevronUp, CopyPlus, Download, Pencil, Plus, Repeat, Search, Trash2 } from 'lucide-react';
+import type { Expense, GroupDetail, RecurrenceKind, SplitMode } from '../types';
 import { formatMinor, getCurrencyMeta, parseMajorToMinor } from '../utils/format';
 
 interface ExpensePayload {
@@ -11,6 +11,7 @@ interface ExpensePayload {
   paid_by_id: string;
   split_mode: SplitMode;
   is_reimbursement: boolean;
+  recurrence?: RecurrenceKind;
   notes: string;
   splits: Array<{ participant_id: string; weight: number }>;
 }
@@ -63,6 +64,7 @@ export function ExpensesTab({
   const [paidById, setPaidById] = useState(activeUserId || group.participants[0]?.id || '');
   const [splitMode, setSplitMode] = useState<SplitMode>('EVENLY');
   const [isReimbursement, setIsReimbursement] = useState(false);
+  const [recurrence, setRecurrence] = useState<RecurrenceKind>('none');
   const [notes, setNotes] = useState('');
   const [selectedIds, setSelectedIds] = useState<string[]>(() => group.participants.map((p) => p.id));
   const [weights, setWeights] = useState<Record<string, string>>({});
@@ -80,6 +82,7 @@ export function ExpensesTab({
     setPaidById(activeUserId || group.participants[0]?.id || '');
     setSplitMode('EVENLY');
     setIsReimbursement(false);
+    setRecurrence('none');
     setNotes('');
     setSelectedIds(group.participants.map((p) => p.id));
     setWeights({});
@@ -107,6 +110,7 @@ export function ExpensesTab({
     setPaidById(exp.paid_by_id);
     setSplitMode(exp.split_mode);
     setIsReimbursement(exp.is_reimbursement);
+    setRecurrence(exp.recurrence ?? 'none');
     setNotes(exp.notes || '');
     setSelectedIds(exp.splits.map((s) => s.participant_id));
     const nextWeights: Record<string, string> = {};
@@ -246,6 +250,7 @@ export function ExpensesTab({
       paid_by_id: paidById,
       split_mode: splitMode,
       is_reimbursement: isReimbursement,
+      recurrence,
       notes: notes.trim(),
       splits,
     };
@@ -474,15 +479,34 @@ export function ExpensesTab({
             </div>
           </div>
 
-          <label className="inline-flex items-center gap-2 text-xs text-zinc-400 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={isReimbursement}
-              onChange={(e) => setIsReimbursement(e.target.checked)}
-              className="rounded border-zinc-700 accent-emerald-500"
-            />
-            This is a reimbursement
-          </label>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <label className="inline-flex items-center gap-2 text-xs text-zinc-400 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={isReimbursement}
+                onChange={(e) => setIsReimbursement(e.target.checked)}
+                className="rounded border-zinc-700 accent-emerald-500"
+              />
+              This is a reimbursement
+            </label>
+            {!isReimbursement && (
+              <div className="flex items-center gap-2">
+                <label className="text-xs text-zinc-400" htmlFor="exp-recurrence">
+                  Repeat
+                </label>
+                <select
+                  id="exp-recurrence"
+                  value={recurrence}
+                  onChange={(e) => setRecurrence(e.target.value as RecurrenceKind)}
+                  className="rounded-md border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 px-2.5 py-1 text-xs focus:border-emerald-500 focus:outline-none"
+                >
+                  <option value="none">One-time</option>
+                  <option value="weekly">Weekly</option>
+                  <option value="monthly">Monthly</option>
+                </select>
+              </div>
+            )}
+          </div>
 
           <div>
             <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
@@ -614,6 +638,11 @@ export function ExpensesTab({
                           Reimbursement
                         </span>
                       )}
+                      {exp.recurrence && exp.recurrence !== 'none' && (
+                        <span className="inline-flex items-center gap-1 rounded bg-sky-500/15 px-2 py-0.5 text-[11px] text-sky-400 capitalize">
+                          <Repeat className="h-3 w-3" /> {exp.recurrence}
+                        </span>
+                      )}
                     </div>
                     <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
                       Paid by <strong className="text-zinc-700 dark:text-zinc-200">{exp.paid_by_name}</strong> ·{' '}
@@ -641,6 +670,33 @@ export function ExpensesTab({
                     >
                       <Pencil className="h-3.5 w-3.5" />
                     </button>
+                    {!exp.is_reimbursement && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onCreateExpense({
+                            title: exp.title,
+                            expense_date: new Date().toISOString().slice(0, 10),
+                            amount_minor: exp.amount_minor,
+                            category: exp.category,
+                            paid_by_id: exp.paid_by_id,
+                            split_mode: exp.split_mode,
+                            is_reimbursement: false,
+                            recurrence: exp.recurrence ?? 'none',
+                            notes: exp.notes,
+                            splits: exp.splits.map((s) => ({
+                              participant_id: s.participant_id,
+                              weight: exp.split_mode === 'BY_AMOUNT' ? s.amount_minor : s.weight,
+                            })),
+                          })
+                        }
+                        aria-label={`Duplicate ${exp.title}`}
+                        title="Duplicate expense with today's date"
+                        className="rounded p-1 text-zinc-400 hover:text-emerald-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                      >
+                        <CopyPlus className="h-3.5 w-3.5" />
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => onDeleteExpense(exp.id)}

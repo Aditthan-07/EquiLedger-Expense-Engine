@@ -50,6 +50,7 @@ class ExpenseCreate(BaseModel):
     paid_by_id: str = Field(..., min_length=1)
     split_mode: SplitMode = SplitMode.EVENLY
     is_reimbursement: bool = False
+    recurrence: str = Field(default="none", pattern="^(none|weekly|monthly)$")
     notes: str = Field(default="", max_length=500)
     splits: List[SplitInput] = Field(..., min_length=1)
 
@@ -81,6 +82,7 @@ class ImportedExpenseItem(BaseModel):
     paid_by_id: str = Field(..., min_length=1)
     split_mode: SplitMode = SplitMode.EVENLY
     is_reimbursement: bool = False
+    recurrence: str = Field(default="none", pattern="^(none|weekly|monthly)$")
     notes: str = Field(default="", max_length=500)
     splits: List[SplitInput] = Field(..., min_length=1)
 

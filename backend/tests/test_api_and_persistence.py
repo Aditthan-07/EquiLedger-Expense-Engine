@@ -210,3 +210,34 @@ def test_json_snapshot_export_delete_and_restore_roundtrip(tmp_path: Path):
     assert bal["reimbursements"][0]["amount_minor"] == 120000
     act = client.get(f"/api/groups/{new_gid}/activity").json()["activity"]
     assert act[0]["action"] == "GROUP_IMPORTED"
+
+
+def test_recurring_expense_persistence_and_migration(tmp_path: Path):
+    client = TestClient(create_app(db_path=tmp_path / "recurring.db"))
+    grp = client.post(
+        "/api/groups",
+        json={
+            "name": "Flat 402",
+            "currency": "INR",
+            "information": "",
+            "participants": [{"name": "Sam", "upi_id": ""}, {"name": "Dev", "upi_id": ""}],
+        },
+    ).json()
+    gid = grp["id"]
+    p1, p2 = grp["participants"][0]["id"], grp["participants"][1]["id"]
+
+    res = client.post(
+        f"/api/groups/{gid}/expenses",
+        json={
+            "title": "Fiber WiFi",
+            "expense_date": "2026-12-15",
+            "amount_minor": 120000,
+            "category": "General",
+            "paid_by_id": p1,
+            "split_mode": "EVENLY",
+            "recurrence": "monthly",
+            "splits": [{"participant_id": p1, "weight": 1}, {"participant_id": p2, "weight": 1}],
+        },
+    )
+    assert res.status_code == 201
+    assert res.json()["recurrence"] == "monthly"

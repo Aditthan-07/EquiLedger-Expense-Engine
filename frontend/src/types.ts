@@ -1,4 +1,5 @@
 export type SplitMode = 'EVENLY' | 'BY_SHARES' | 'BY_PERCENTAGE' | 'BY_AMOUNT';
+export type RecurrenceKind = 'none' | 'weekly' | 'monthly';
 
 export interface Participant {
   id: string;
@@ -46,6 +47,7 @@ export interface Expense {
   paid_by_name: string;
   split_mode: SplitMode;
   is_reimbursement: boolean;
+  recurrence?: RecurrenceKind;
   notes: string;
   created_at: string;
   splits: ExpenseSplit[];
