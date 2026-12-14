@@ -114,6 +114,9 @@ def test_seeded_demo_group_and_cli(tmp_path: Path, capsys):
     assert cli_main(["--db", str(db_file), "stats", gid]) == 0
     assert "total_spend_minor" in capsys.readouterr().out
 
+    assert cli_main(["--db", str(db_file), "export-csv", gid]) == 0
+    assert "Calangute Beach Villa" in capsys.readouterr().out
+
 
 def test_clean_default_startup_and_edit_expense(tmp_path: Path):
     client = TestClient(create_app(db_path=tmp_path / "fresh_start.db"))

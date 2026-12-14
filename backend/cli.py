@@ -23,6 +23,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     stats_parser = sub.add_parser("stats", help="Output JSON spending statistics for a group")
     stats_parser.add_argument("group_id", help="Target group ID")
+
+    csv_parser = sub.add_parser("export-csv", help="Print CSV export rows for a group")
+    csv_parser.add_argument("group_id", help="Target group ID")
     return parser
 
 
@@ -62,6 +65,13 @@ def main(argv: List[str] | None = None) -> int:
 
     if args.command == "stats":
         print(json.dumps(compute_group_stats(grp["participants"], expenses), indent=2))
+        return 0
+
+    if args.command == "export-csv":
+        print("Date,Title,Category,Paid By,Amount,Split Mode")
+        for exp in expenses:
+            amt = format_minor_units(exp["amount_minor"], grp["currency"])
+            print(f"{exp['expense_date']},{exp['title']},{exp['category']},{exp['paid_by_name']},{amt},{exp['split_mode']}")
         return 0
 
     return 1

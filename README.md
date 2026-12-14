@@ -55,9 +55,9 @@
 
 - **Mobile-Inspired Intro & Blank-Canvas Setup:** Opens with a CSS-animated `EquiLedger` splash screen into a clean **Create your first group** experience (`EQUILEDGER_SEED_DEMO=0` by default).
 - **Exact Integer Minor-Unit Engine:** All amounts compute in signed integer minor units (`₹1.00 = 100 paisa`, `¥1 = 1 yen`) using **Hamilton largest-remainder rounding** across `INR`, `USD`, `EUR`, `GBP`, and `JPY`.
-- **Four Deterministic Split Modes:** Supports **Evenly**, **By Shares**, **By Percentage**, and **By Exact Amount**, paired with client-side live split previews and full inline editing.
-- **Min-Cash-Flow Simplification & India-Ready Settle:** Compresses cyclic/pairwise debts into minimum transfers, generates NPCI `upi://pay` deep links, formats copy-ready WhatsApp summaries, and logs explicit reimbursements.
-- **Full Auditability & Exportability:** Six-tab workspace (`Expenses | Balances | Information | Stats | Activity | Settings`), keyword search, immutable activity logging, `CSV` / `JSON` exports, `In use` participant deletion guards, and two-step group deletion.
+- **Four Deterministic Split Modes + Duplication & Recurrence:** Supports **Evenly**, **By Shares**, **By Percentage**, and **By Exact Amount** with live previews, inline editing, optional `weekly`/`monthly` recurrence labels, and one-click expense duplication.
+- **Min-Cash-Flow Simplification & India-Ready UPI QR:** Compresses pairwise debts into minimum transfers, generates NPCI `upi://pay` deep links **plus offline scannable SVG QR modals**, formats copy-ready WhatsApp summaries, and logs reimbursements.
+- **Filtering, Auditability & JSON Backup Restore:** Six-tab workspace (`Expenses | Balances | Information | Stats | Activity | Settings`) with keyword, category, and payer filters, `CSV`/`JSON` export, transactional `/api/groups/import` restore, `In use` participant locks, and two-step deletion.
 
 ---
 
@@ -96,8 +96,8 @@
 | Domain | Method & Endpoint | Purpose |
 | :--- | :--- | :--- |
 | **System** | `GET /api/health`, `GET /api/meta` | Health probe plus supported currencies, categories & split modes |
-| **Groups** | `GET/POST /api/groups`, `GET/PUT/DELETE /api/groups/{group_id}` | Create, update settings/participants, inspect locks, or delete groups |
-| **Expenses** | `GET/POST /api/groups/{group_id}/expenses` | Search (`?q=`) and record expenses with validated split payloads |
+| **Groups** | `GET/POST /api/groups`, `POST /api/groups/import`, `GET/PUT/DELETE /api/groups/{group_id}` | Create, restore from JSON backup, update settings/participants, inspect locks, or delete groups |
+| **Expenses** | `GET/POST /api/groups/{group_id}/expenses` | Filter by `?q=`, `?category=`, and `?paid_by_id=`; record expenses with validated split payloads |
 | **Expense Edit** | `PUT/DELETE /api/groups/{group_id}/expenses/{expense_id}` | Update expense amounts/splits transactionally or remove entries |
 | **Settlement** | `GET /api/groups/{group_id}/balances`, `POST /api/groups/{group_id}/settle` | Net balances, simplified transfers, UPI links, WhatsApp summary & settle |
 | **Insights** | `GET /api/groups/{group_id}/stats`, `GET /api/groups/{group_id}/activity` | Participant/category spend metrics and chronological audit feed |
@@ -110,6 +110,7 @@
 | `python -m backend.cli list-groups` | List stored groups, currency codes, member counts, and expense counts |
 | `python -m backend.cli balances <group_id>` | Print net member balances and simplified debt-settlement plan |
 | `python -m backend.cli stats <group_id>` | Output formatted JSON spending totals, participant ratios, and categories |
+| `python -m backend.cli export-csv <group_id>` | Print group expenses as CSV rows cleanly from terminal |
 
 ---
 
@@ -165,6 +166,11 @@ EquiLedger/
    python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
    ```
 
+4. **Or run via Docker Compose (`http://127.0.0.1:8000`):**
+   ```bash
+   docker compose up --build
+   ```
+
 ### Environment Configuration
 
 | Variable | Default | Purpose |
@@ -178,7 +184,7 @@ EquiLedger/
 
 | Layer | Command | Scope Covered |
 | :--- | :--- | :--- |
-| **Backend Syntax & Tests** | `python -m pytest backend/tests -v --tb=short` | `10` Pytest specs: minor-unit math, 4 split solvers, min-cash-flow debts, UPI links, SQLite/API CRUD, CLI |
+| **Backend Syntax & Tests** | `python -m pytest backend/tests -v --tb=short` | `12` Pytest specs: minor-unit math, 4 split solvers, min-cash-flow debts, UPI links, JSON restore, recurrence, SQLite/API CRUD, CLI |
 | **Frontend Tests** | `cd frontend && npm test` | `4` Vitest + Testing Library specs: currency formatter, splash intro, blank onboarding, live preview, 2-step delete |
 | **Type Check & Bundle** | `cd frontend && npm run build` | Strict TypeScript (`tsc -b`) + Vite production bundle |
 | **GitHub Actions CI** | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | Runs both `backend-test` (`Python 3.11`) and `frontend-build-and-test` (`Node 22`) on every push and PR |

@@ -1,0 +1,14 @@
+services:
+  equiledger:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      - EQUILEDGER_DB_PATH=/data/equiledger.db
+      - EQUILEDGER_SEED_DEMO=0
+    volumes:
+      - equiledger_data:/data
+    restart: unless-stopped
+
+volumes:
+  equiledger_data:
