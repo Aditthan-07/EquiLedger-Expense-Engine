@@ -140,3 +140,57 @@ EquiLedger/
 ├── requirements.txt
 └── LICENSE
 ```
+
+---
+
+## 🚀 Quick Start
+
+1. **Clone & install backend dependencies:**
+   ```bash
+   git clone https://github.com/Aditthan-07/EquiLedger-Expense-Engine.git
+   cd EquiLedger-Expense-Engine
+   pip install -r requirements.txt
+   ```
+
+2. **Install & build the frontend bundle:**
+   ```bash
+   cd frontend
+   npm install
+   npm run build
+   cd ..
+   ```
+
+3. **Launch the unified server (`http://127.0.0.1:8000`):**
+   ```bash
+   python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
+   ```
+
+### Environment Configuration
+
+| Variable | Default | Purpose |
+| :--- | :--- | :--- |
+| `EQUILEDGER_DB_PATH` | `backend/equiledger.db` | SQLite database file path override |
+| `EQUILEDGER_SEED_DEMO` | `0` | Set to `1` to seed an initial `"Goa planning"` sample group when empty |
+
+---
+
+## 🧪 Verification & CI Matrix
+
+| Layer | Command | Scope Covered |
+| :--- | :--- | :--- |
+| **Backend Syntax & Tests** | `python -m pytest backend/tests -v --tb=short` | `10` Pytest specs: minor-unit math, 4 split solvers, min-cash-flow debts, UPI links, SQLite/API CRUD, CLI |
+| **Frontend Tests** | `cd frontend && npm test` | `4` Vitest + Testing Library specs: currency formatter, splash intro, blank onboarding, live preview, 2-step delete |
+| **Type Check & Bundle** | `cd frontend && npm run build` | Strict TypeScript (`tsc -b`) + Vite production bundle |
+| **GitHub Actions CI** | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | Runs both `backend-test` (`Python 3.11`) and `frontend-build-and-test` (`Node 22`) on every push and PR |
+
+---
+
+## 📄 License
+
+Distributed under the [MIT License](LICENSE).
+
+---
+
+## 👤 Author
+
+Crafted by **[Aditthan](https://github.com/Aditthan-07)**
