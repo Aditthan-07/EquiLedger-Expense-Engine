@@ -283,8 +283,16 @@ class EquiLedgerStore:
             cur = conn.execute("DELETE FROM groups WHERE id = ?", (group_id,))
             return cur.rowcount > 0
 
-    def list_expenses(self, group_id: str, query: str = "") -> List[dict]:
+    def list_expenses(
+        self,
+        group_id: str,
+        query: str = "",
+        category: str = "",
+        paid_by_id: str = "",
+    ) -> List[dict]:
         q = query.strip().lower()
+        cat_filter = category.strip().lower()
+        payer_filter = paid_by_id.strip()
         with self._connect() as conn:
             exp_rows = conn.execute(
                 """
@@ -301,6 +309,11 @@ class EquiLedgerStore:
             for row in exp_rows:
                 item = dict(row)
                 item["is_reimbursement"] = bool(item["is_reimbursement"])
+                if cat_filter and item["category"].lower() != cat_filter:
+                    continue
+                if payer_filter and item["paid_by_id"] != payer_filter:
+                    continue
+
                 split_rows = conn.execute(
                     """
                     SELECT es.participant_id, es.amount_minor, es.weight, p.name AS participant_name
