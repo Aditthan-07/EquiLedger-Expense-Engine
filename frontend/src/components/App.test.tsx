@@ -160,6 +160,10 @@ describe('EquiLedger UI workspace', () => {
     await waitFor(() => {
       expect(screen.getByText('Suggested reimbursements')).toBeInTheDocument();
     });
+    fireEvent.click(screen.getByRole('button', { name: /Show QR for Aditthan/i }));
+    expect(await screen.findByRole('dialog', { name: /UPI QR payment to Aditthan/i })).toBeInTheDocument();
+    expect(screen.getByText('aditthan@okicici')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Close QR dialog' }));
 
     fireEvent.click(screen.getByRole('tab', { name: /Settings/i }));
     expect(screen.getAllByText(/In use/)).toHaveLength(2);
