@@ -54,7 +54,7 @@
 ## ✨ Core Product Capabilities
 
 - **Mobile-Inspired Intro & Blank-Canvas Setup:** Opens with a CSS-animated `EquiLedger` splash screen into a clean **Create your first group** experience (`EQUILEDGER_SEED_DEMO=0` by default).
-- **Exact Integer Minor-Unit Engine:** All amounts compute in signed integer minor units (`₹1.00 = 100 paisa`, `¥1 = 1 yen`) using **Hamilton largest-remainder rounding** across `INR`, `USD`, `EUR`, `GBP`, and `JPY`.
+- **Exact Integer Minor-Unit Engine:** All amounts compute in signed integer minor units (`₹1.00 = 100 paisa`, `¥1 = 1 yen`) with finite-value guards and **Hamilton largest-remainder rounding** across `INR`, `USD`, `EUR`, `GBP`, and `JPY`.
 - **Four Deterministic Split Modes + Duplication & Recurrence:** Supports **Evenly**, **By Shares**, **By Percentage**, and **By Exact Amount** with live previews, inline editing, optional `weekly`/`monthly` recurrence labels, and one-click expense duplication.
 - **Min-Cash-Flow Simplification & India-Ready UPI QR:** Compresses pairwise debts into minimum transfers, generates NPCI `upi://pay` deep links **plus offline scannable SVG QR modals**, formats copy-ready WhatsApp summaries, and logs reimbursements.
 - **Filtering, Auditability & JSON Backup Restore:** Six-tab workspace (`Expenses | Balances | Information | Stats | Activity | Settings`) with keyword, category, and payer filters, `CSV`/`JSON` export, transactional `/api/groups/import` restore, `In use` participant locks, and two-step deletion.
