@@ -23,6 +23,10 @@ def test_currency_minor_unit_conversions_and_formatting():
     with pytest.raises(ValueError, match="Unsupported currency"):
         get_currency("XYZ")
 
+    for bad in ("NaN", "Infinity", "not-a-number"):
+        with pytest.raises(ValueError):
+            to_minor_units(bad, "INR")
+
 
 def test_even_split_remainder_preserves_exact_sum():
     # ₹100.00 (10000 paisa) / 3 people = 3334 + 3333 + 3333
