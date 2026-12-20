@@ -1,7 +1,7 @@
 """Integer-minor-unit monetary arithmetic and deterministic split allocation."""
 
 from dataclasses import dataclass
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from enum import Enum
 from typing import Dict, Iterable, List, Tuple
 
@@ -40,7 +40,12 @@ def get_currency(code: str) -> CurrencySpec:
 def to_minor_units(amount: float | int | str | Decimal, currency_code: str = "INR") -> int:
     """Convert a major-unit monetary value into signed 64-bit integer minor units."""
     spec = get_currency(currency_code)
-    dec = Decimal(str(amount))
+    try:
+        dec = amount if isinstance(amount, Decimal) else Decimal(str(amount))
+    except InvalidOperation as exc:
+        raise ValueError(f"Invalid monetary amount: {amount!r}") from exc
+    if not dec.is_finite():
+        raise ValueError(f"Monetary amount must be finite, got {amount!r}")
     scale = Decimal(10) ** spec.minor_units
     return int((dec * scale).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
 
